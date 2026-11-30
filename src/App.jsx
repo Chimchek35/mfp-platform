@@ -1,5 +1,8 @@
 import { Children, Fragment, isValidElement, useState, useMemo, useRef, useEffect } from "react";
-import { loadSavedWork, syncSavedWork } from "./backend.js";
+import { loadSavedWork, syncSavedWork, syncFarmContracts, resetFarmSyncCache } from "./backend.js";
+import { useSession } from "./auth-client.js";
+import AccountMenu from "./AccountMenu.jsx";
+import { profileContract, visionContract, financialContract } from "./shared/contracts.js";
 import EagleEye from "./EagleEye.jsx";
 import FarmKnowledgeSearch from "./FarmKnowledgeSearch.jsx";
 import { RiskReadyModule, RiskReadyRail, resolvePlan, planProgress, STEPS as RISK_STEPS } from "./risk-ready";
@@ -2332,7 +2335,7 @@ function PeerIncomeBenchmark({ revTier }) {
 
 // ────────────────────────────────────────────────────────────────────────────
 // RD STAGE 2 — Goal alignment
-// ──────────────────────────────��──────���������───────────────────────────────────────
+// ──────────────────────────────��──────�����������───────────────────────────────────────
 function RD2({ rd, setRData }) {
   const g = rd.data.goals2 || {};
   const set = (f,v) => setRData(s => ({ ...s, goals2:{ ...(s.goals2||{}), [f]:v } }));
@@ -7240,7 +7243,7 @@ const relTime = (iso) => {
 };
 
 // Header control: save state, export, import, and start over.
-function DataControls({ state, savedAt, storageOk, onImport, onImportProfile, onClear }) {
+function DataControls({ state, savedAt, storageOk, signedIn, onImport, onImportProfile, onClear }) {
   const [open, setOpen] = useState(false);
   const [err, setErr] = useState("");
   const [profileStatus, setProfileStatus] = useState("");
@@ -7344,7 +7347,9 @@ function DataControls({ state, savedAt, storageOk, onImport, onImportProfile, on
             <div style={{ fontSize:10.5, letterSpacing:"0.13em", textTransform:"uppercase", color:T.fgS, marginBottom:9 }}>Your farm record</div>
             {storageOk ? (
               <p style={{ fontSize:12.5, color:T.fgM, margin:"0 0 12px", lineHeight:1.55 }}>
-                Saved on this computer as you work. Nothing is sent anywhere. Close the tab and come back whenever you like.
+                {signedIn
+                  ? "Saved on this computer and to your account as you work, so it follows you to any computer you sign in on."
+                  : "Saved on this computer as you work. Sign in to also keep it in your account and use it from another computer."}
               </p>
             ) : (
               <div style={{ marginBottom:12 }}><Flag type="warn">This browser is blocking local storage, which usually means private browsing. Your work will be lost on refresh. Export before you close the tab.</Flag></div>
@@ -7422,6 +7427,12 @@ export default function App() {
   const [leg, setLeg] = useState({ stage:1, data:{}, succ:{}, role:"senior" });
   const [vis, setVisState] = useState({ stage:1, items:[], rules:[], holders:{}, published:{}, approved:{} });
   const setVis = (patch) => setVisState(s => ({ ...s, ...(typeof patch === "function" ? patch(s) : patch) }));
+  const { data: session, isPending: sessionPending } = useSession();
+  const accountId = session?.user?.id || null;
+  // The account record is loaded once per sign-in before anything is pushed,
+  // so a fresh browser can never overwrite work saved from another computer.
+  const [accountReadyFor, setAccountReadyFor] = useState(null);
+  const [syncState, setSyncState] = useState("idle");
 
   // Restore the local record first, then prefer a signed-in server record when available.
   useEffect(() => {
@@ -7433,22 +7444,50 @@ export default function App() {
       if (rec.savedAt) setSavedAt(rec.savedAt);
     }
     setRestored(true);
-    loadSavedWork().then(serverRecord => {
-      if (serverRecord) applyRecord(serverRecord);
-    });
   }, []);
+
+  // On sign-in, the account copy wins when it is newer than this browser's copy.
+  useEffect(() => {
+    if (!restored) return;
+    if (!accountId) { setAccountReadyFor(null); resetFarmSyncCache(); return; }
+    let cancelled = false;
+    loadSavedWork().then(serverRecord => {
+      if (cancelled) return;
+      const localSavedAt = loadRecord()?.savedAt;
+      if (serverRecord && (!localSavedAt || new Date(serverRecord.savedAt) > new Date(localSavedAt))) {
+        applyRecord(serverRecord);
+        if (serverRecord.savedAt) setSavedAt(serverRecord.savedAt);
+      }
+      setAccountReadyFor(accountId);
+    });
+    return () => { cancelled = true; };
+  }, [restored, accountId]);
 
   // Autosave, debounced so it does not write on every keystroke.
   useEffect(() => {
-    if (!restored || !storageOk) return;
-    const t = setTimeout(() => {
+    if (!restored) return;
+    const t = setTimeout(async () => {
       const record = { module, profile, fa, rd, risk, leg, vis };
-      const r = saveRecord(record);
-      if (r.ok) setSavedAt(new Date().toISOString());
-      syncSavedWork({ ...buildRecord(record), savedAt: new Date().toISOString() }, profile.location || "Farm record");
+      if (storageOk) {
+        const r = saveRecord(record);
+        if (r.ok) setSavedAt(new Date().toISOString());
+      }
+      if (!accountId || accountReadyFor !== accountId) return;
+      setSyncState("saving");
+      const [recordOk, contractsOk] = await Promise.all([
+        syncSavedWork({ ...buildRecord(record), savedAt: new Date().toISOString() }, profile.location || "Farm record"),
+        syncFarmContracts({
+          profile: profileContract(profile),
+          outputs: {
+            vision: visionContract(vis, { totalStages: VIS_STAGES.length, verdictOf: visVerdictOf }),
+            financial: financialContract(fa, { totalStages: FA_STAGES.length }),
+          },
+        }),
+      ]);
+      setSyncState(recordOk && contractsOk ? "saved" : "error");
     }, 800);
     return () => clearTimeout(t);
-  }, [restored, storageOk, module, profile, fa, rd, risk, leg, vis]);
+  }, [restored, storageOk, accountId, accountReadyFor, module, profile, fa, rd, risk, leg, vis]);
 
   const applyRecord = (raw) => {
     const rec = normalizeRecord(raw);
@@ -7772,13 +7811,13 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
             state={{ module, profile, fa, rd, risk, leg, vis }}
             savedAt={savedAt}
             storageOk={storageOk}
+            signedIn={!!accountId}
             onImport={applyRecord}
             onImportProfile={(importedProfile) => setProfile(current => ({ ...current, ...importedProfile }))}
             onClear={resetAll} />
         </div>
         <div style={{ display:"flex", alignItems:"center", gap:16, flexShrink:0 }}>
-          <span style={{ fontSize:11, color:T.fgS, maxWidth:190, textAlign:"right", lineHeight:1.4 }}>Saved locally on this browser · your farm profile carries across all modules</span>
-          <div style={{ width:38, height:38, borderRadius:"50%", background:T.blue, color:"#fff", display:"flex", alignItems:"center", justifyContent:"center", fontWeight:700, fontSize:15 }}>RM</div>
+          <AccountMenu ui={{ T, btnStyle, inputStyle, labelStyle, Flag }} session={session} pending={sessionPending} syncState={syncState} />
         </div>
       </header>
 
