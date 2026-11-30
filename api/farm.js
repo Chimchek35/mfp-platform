@@ -3,6 +3,7 @@ import { activeEntitlements, ensureFarm, readJsonBody, sessionUserId } from "../
 import { CONTRACT_VERSION, MODULES, hasAccess } from "../src/shared/contracts.js";
 import { withCors } from "../lib/cors.js";
 import { verifyHandoff } from "../lib/handoff.js";
+import { consumeTokenId } from "../lib/rate-limit.js";
 
 const MAX_DATA_CHARS = 200_000;
 const isPlainObject = (value) => !!value && typeof value === "object" && !Array.isArray(value);
@@ -13,7 +14,9 @@ async function bearerUserId(req) {
   const header = req.headers.authorization || "";
   if (!header.startsWith("Bearer ")) return undefined;
   try {
-    return (await verifyHandoff(header.slice(7), "legacy")).sub || null;
+    const payload = await verifyHandoff(header.slice(7), "legacy");
+    if (!payload.jti || !(await consumeTokenId(payload.jti, payload.exp))) return null;
+    return payload.sub || null;
   } catch {
     return null;
   }

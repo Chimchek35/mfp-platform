@@ -1,6 +1,10 @@
 import { generateText } from "ai";
 import { z } from "zod";
 import { withCors } from "../lib/cors.js";
+import { clientIp, underLimit } from "../lib/rate-limit.js";
+
+// Over the limit the coach quietly falls back to the rules-based answer.
+const COACH_LIMIT_PER_HOUR = 40;
 
 /** AI Gateway model for the Risk Ready coach. The module works fully without AI. */
 const AI_MODEL = "anthropic/claude-haiku-5.5";
@@ -33,6 +37,15 @@ async function handler(req, res) {
   const { stepTitle, summary, fallback } = parsed.data;
   const hasAI = !!(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN);
   if (!hasAI) return res.status(200).json({ source: "rules", text: fallback });
+
+  try {
+    if (!(await underLimit(`coach:ip:${clientIp(req)}`, COACH_LIMIT_PER_HOUR, 3600))) {
+      return res.status(200).json({ source: "rules", text: fallback });
+    }
+  } catch (error) {
+    console.error("[mfp] coach rate limit check failed", error);
+    return res.status(200).json({ source: "rules", text: fallback });
+  }
 
   try {
     const { text } = await generateText({

@@ -43,9 +43,10 @@ async function fetchJson(url) {
 
 async function getReport(reportPattern) {
   const now = Date.now();
-  if (!cache.catalog || now - cache.catalog.at < CACHE_TTL_MS) {
-    if (!cache.catalog) cache.catalog = { pending: fetchJson(`${AMS_BASE}/reports`) };
-    try { cache.catalog = { at: now, data: await cache.catalog.pending }; } catch (error) { cache.catalog = null; throw error; }
+  if (!cache.catalog?.data || now - cache.catalog.at >= CACHE_TTL_MS) {
+    // Feeds load in parallel, so they share one in-flight catalog request.
+    cache.catalogPending ||= fetchJson(`${AMS_BASE}/reports`).finally(() => { cache.catalogPending = null; });
+    cache.catalog = { at: now, data: await cache.catalogPending };
   }
   const catalog = cache.catalog.data;
   const reports = catalog.results || catalog || [];

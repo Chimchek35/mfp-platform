@@ -12,6 +12,7 @@ const APPS = {
 
 const redirect = (res, location) => {
   res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader("Location", location);
   return res.status(302).end();
 };
