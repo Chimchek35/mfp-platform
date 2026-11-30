@@ -2332,7 +2332,7 @@ function PeerIncomeBenchmark({ revTier }) {
 
 // ────────────────────────────────────────────────────────────────────────────
 // RD STAGE 2 — Goal alignment
-// ──────────────────────────────��──────�������───────────────────────────────────────
+// ──────────────────────────────��──────���������───────────────────────────────────────
 function RD2({ rd, setRData }) {
   const g = rd.data.goals2 || {};
   const set = (f,v) => setRData(s => ({ ...s, goals2:{ ...(s.goals2||{}), [f]:v } }));
@@ -5952,11 +5952,9 @@ const VIS_STAGES = [
   { n:7, label:"Turn values into rules" },
   { n:8, label:"Check decision coverage" },
   { n:9, label:"The strategic plan" },
-  { n:10, label:"Farm profile & SWOT" },
-  { n:11, label:"The document" },
-  { n:12, label:"Rollout guide" },
+  { n:10, label:"The document" },
+  { n:11, label:"Rollout guide" },
 ];
-const VIS_PROFILE_STAGE = 10;
 // Single source of truth for how the 12 Strategic Vision stages group into the
 // six steps shown in the top progress map, the sidebar rail, and the eyebrows.
 const VIS_STEPS = [
@@ -5964,9 +5962,8 @@ const VIS_STEPS = [
   { label:"Values", sub:"The principles that guide decisions", from:4, to:6 },
   { label:"Rules", sub:"Operating rules and the decisions they govern", from:7, to:8 },
   { label:"Strategic plan", sub:"Your shared strategic direction", from:9, to:9 },
-  { label:"Profile", sub:"The intelligence-ready farm profile", from:10, to:10 },
-  { label:"Document", sub:"The approved plan you share", from:11, to:11 },
-  { label:"Rollout", sub:"Communicate it and keep it current", from:12, to:12 },
+  { label:"Document", sub:"The approved plan you share", from:10, to:10 },
+  { label:"Rollout", sub:"Communicate it and keep it current", from:11, to:11 },
 ];
 const visStepIndex = (stage) => Math.max(0, VIS_STEPS.findIndex(s => stage >= s.from && stage <= s.to));
 const visEyebrow = (stage) => `Strategic vision · ${VIS_STEPS[visStepIndex(stage)].label}`;
@@ -6037,9 +6034,8 @@ const VIS_SEQUENCE = {
   7:{ why:"Rules translate your values into forward-looking guidance that you and your team can apply, and link each rule to the decisions it governs. A rule can still allow exceptions.", ex:"\u201CWe do not rent ground we cannot farm to our standard, unless the family agrees it is needed to keep a key landlord.\u201D" },
   8:{ why:"A quick check that every rule is connected to at least one real decision, so the plan shows up where choices are made.", ex:"The borrowing rule governs capital purchases in Financial Analysis and sequencing in Revenue Diversification." },
   9:{ why:"Bring your approved work together into a strategic plan in your own words. Starter templates and examples are there so you do not write from scratch.", ex:"\u201CWe are a third-generation corn, soybean, and cow-calf operation in Story County.\u201D" },
-  10:{ why:"The profile and SWOT carry this vision into the rest of MFP, so every later module starts from the same direction.", ex:"Your competitive advantage appears as a strength in the SWOT." },
-  11:{ why:"This is the plan you hand to family, employees, and your lender. Only sections you approved appear.", ex:"A one-page plan for the lender file, and a short form for the shop wall." },
-  12:{ why:"A plan only works if people hear it well and it gets revisited. This step helps you plan how to introduce it and keep it current.", ex:"Talk with your successor one-on-one first, then walk the crew through the rules at the spring meeting." },
+  10:{ why:"This is the plan you hand to family, employees, and your lender. Only sections you approved appear.", ex:"A one-page plan for the lender file, and a short form for the shop wall." },
+  11:{ why:"A plan only works if people hear it well and it gets revisited. This step helps you plan how to introduce it and keep it current.", ex:"Talk with your successor one-on-one first, then walk the crew through the rules at the spring meeting." },
 };
 const VisSequence = ({ n }) => VIS_SEQUENCE[n] ? (
   <div style={{ display:"flex", flexDirection:"column", gap:6, margin:"0 0 18px", padding:"12px 16px", background:T.blueL, borderRadius:10 }}>
@@ -6285,7 +6281,7 @@ function VIS1({ vis, setVis, profile, setProfile, goProfile }) {
       <Flag type="info">Competitive advantages are things your operation does exceptionally well that would be difficult for another operation to copy. They can include your core competencies, plus unique attributes like preferred market access or premium supply contracts.</Flag>
       {!profileHasVision && (<>
         <Flag type="warn">We could not find core competencies or competitive advantages from your MFP assessment yet. Upload your MFP export above, or add them here directly.
-          {goProfile && <div style={{ marginTop:9 }}><button onClick={goProfile} style={{ ...btnStyle("outline"), fontSize:12, padding:"6px 13px" }}>Open Farm Profile</button></div>}
+          {goProfile && <div style={{ marginTop:9 }}><button onClick={goProfile} style={{ ...btnStyle("outline"), fontSize:12, padding:"6px 13px" }}>Open farm profile in Eagle Eye</button></div>}
         </Flag>
         <div style={cardStyle({ borderTop:`4px solid ${T.moss}` })}><div style={cardLblStyle()}>What makes this farm hard to copy?</div><p style={{ fontSize:14, color:T.fgM, lineHeight:1.6, marginTop:0 }}>Think about a capability, relationship, reputation, location, or way of operating that creates value for customers, employees, landlords, or partners.</p><div style={{ fontSize:12.5, color:T.fgS, marginBottom:6 }}>Type your answer, or press the speak button to record it.</div><LegacyVoiceField><textarea value={draftAdvantage} onChange={e=>setDraftAdvantage(e.target.value)} placeholder="In one or two sentences, what is this operation especially good at?" style={inputStyle({ minHeight:100, fontSize:14 })} /></LegacyVoiceField><button type="button" onClick={addDraft} disabled={!draftAdvantage.trim()} style={{ ...btnStyle("primary"), marginTop:12, opacity:draftAdvantage.trim()?1:0.5 }}>Save competitive advantage →</button></div>
       </>)}
@@ -6623,7 +6619,7 @@ function VIS_ROLLOUT({ vis, setVis, goLegacy }) {
   const included = VIS_HOLDERS.filter(p => (plan[p.id]||{}).include);
   return (
     <div>
-      <Head eyebrow={visEyebrow(12)} title="Rollout guide" sub="A plan only works if the people it affects hear it well and it gets revisited. Plan how to introduce your values and rules, how disagreement gets handled, and when the plan comes back for review." />
+      <Head eyebrow={visEyebrow(11)} title="Rollout guide" sub="A plan only works if the people it affects hear it well and it gets revisited. Plan how to introduce your values and rules, how disagreement gets handled, and when the plan comes back for review." />
       <SectionSteps>
       <div style={cardStyle()}>
         <div style={cardLblStyle()}>Communication plan</div>
@@ -6844,7 +6840,7 @@ function VIS7({ vis, setVis, profile }) {
 
 
 // ── Vision 8 — Farm profile and SWOT ─────────────────────────────────────
-function VIS_PROFILE({ vis, profile, setProfile, goFA, fa }) {
+function VIS_PROFILE({ vis, profile, setProfile, goFA, fa, embedded = false }) {
   const advantages = (vis.items||[]).filter(i=>i.kind==="advantage" && i.text?.trim()).map(i=>i.text.trim());
   const values = (vis.items||[]).filter(i=>i.kind==="value" && i.text?.trim()).map(i=>i.text.trim());
   const hasVisionInputs = advantages.length > 0 || values.length > 0 || !!vis.seeded;
@@ -6856,7 +6852,7 @@ function VIS_PROFILE({ vis, profile, setProfile, goFA, fa }) {
   const field = (label,key,placeholder,multi=false) => <label style={{ ...labelStyle, display:"block" }}>{label}{multi?<textarea value={draft[key]||""} onChange={update(key)} placeholder={placeholder} style={inputStyle({ minHeight:70, marginTop:6 })} />:<input value={draft[key]||""} onChange={update(key)} placeholder={placeholder} style={inputStyle({ marginTop:6 })} />}</label>;
   const box = (title, text, color) => <div style={cardStyle({ marginBottom:0, borderTop:`4px solid ${color}` })}><div style={cardLblStyle()}>{title}</div><div style={{ color:text?T.fgM:T.fgS, fontSize:13.5, lineHeight:1.5 }}>{text || "This section will populate after the Strategic Vision intake or a JSON profile import."}</div></div>;
   const swot = { strengths:advantages.join("; "), weaknesses:draft.swotWeaknesses, opportunities:draft.swotOpportunities||draft.nearTerm, threats:draft.swotThreats||draft.productionMix };
-  return <div><Head eyebrow="Strategic Vision · Profile and SWOT" title="Farm profile and SWOT" sub="This section combines the farm profile, JSON import, and vision-derived SWOT. It stays intentionally empty until the first two vision steps or an uploaded profile provide content." /><div style={{ display:"flex", gap:24, alignItems:"flex-end", borderBottom:`1px solid ${T.border}`, marginBottom:24 }}><button type="button" onClick={()=>setProfileTab("profile")} style={{ background:"none", border:0, borderBottom:`3px solid ${profileTab==="profile"?T.blue:"transparent"}`, padding:"0 2px 12px", color:profileTab==="profile"?T.blue:T.fgS, fontWeight:700, cursor:"pointer" }}>Farm Profile</button><button type="button" onClick={()=>setProfileTab("swot")} style={{ background:"none", border:0, borderBottom:`3px solid ${profileTab==="swot"?T.blue:"transparent"}`, padding:"0 2px 12px", color:profileTab==="swot"?T.blue:T.fgS, fontWeight:700, cursor:"pointer" }}>Farm SWOT</button><button type="button" onClick={()=>setProfileTab("glance")} style={{ background:"none", border:0, borderBottom:`3px solid ${profileTab==="glance"?T.blue:"transparent"}`, padding:"0 2px 12px", color:profileTab==="glance"?T.blue:T.fgS, fontWeight:700, cursor:"pointer" }}>Business at a glance</button></div><div style={{ display:profileTab==="profile"?"block":"none" }}><div style={cardStyle({ borderTop:`4px solid ${T.blue}`, display:"none" })}><div style={cardLblStyle()}>Bring in an existing profile</div><p style={{ color:T.fgM, fontSize:13.5, lineHeight:1.5, marginTop:0 }}>Upload a Maximum Farm Potential JSON export to prefill these fields. The import stays in this working session until you save it.</p><input type="file" accept=".json,application/json" onChange={importJSON} /></div><div style={cardStyle()}><div style={cardLblStyle()}>Farm profile</div>{field("Farm name","name","e.g., Jensen Family Farms")}{field("Location","location","State and county")}{field("Size and production mix","productionMix","Acres, livestock, and primary enterprises",true)}{field("Business ventures beyond production","ventures","Services, shops, leases, or other ventures",true)}{field("Near-term objective","nearTerm","What should improve in the next 1–3 years?",true)}{field("Long-term direction","longTerm","Where is the farm headed?",true)}{field("Core values","values","What will this operation not trade away?",true)}{field("Core competencies","coreCompetency","What does this operation do well, even if a good neighbor could do it too?",true)}{field("Competitive advantage","advantage","What makes this operation difficult to copy?",true)}</div>{(profile||{}).strategicVision && <div style={cardStyle({ borderTop:`4px solid ${T.moss}` })}><div style={cardLblStyle()}>Standing Strategic Vision</div><div style={{ fontSize:12.5, color:T.fgS, marginBottom:10 }}>Saved {profile.strategicVision.updated} from the Document stage.</div>{(profile.strategicVision.sections||[]).filter(s=>s.text).map(s=><div key={s.key} style={{ marginBottom:10 }}><div style={{ fontSize:11, fontWeight:700, color:T.fgS, textTransform:"uppercase", letterSpacing:"0.05em", marginBottom:2 }}>{s.label}</div><div style={{ fontSize:13.5, color:T.fg, lineHeight:1.55, whiteSpace:"pre-wrap" }}>{s.text}</div></div>)}{(profile.visionShares||[]).length>0 && <div style={{ fontSize:12.5, color:T.fgM, marginTop:6 }}>Shared with: {profile.visionShares.map(s=>`${s.person?`${s.person} (${s.role})`:s.role}, ${s.date}`).join(" · ")}</div>}</div>}</div><div style={{ display:profileTab==="swot"?"block":"none" }}><div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(250px,1fr))", gap:14 }}>{box("Strengths",hasVisionInputs?swot.strengths:"",T.green)}{box("Weaknesses / trade-offs",hasVisionInputs?swot.weaknesses:"",T.amber)}{box("Opportunities",hasVisionInputs?swot.opportunities:"",T.blue)}{box("Threats / conditions",hasVisionInputs?swot.threats:"",T.red)}</div></div><div style={{ display:profileTab==="glance"?"block":"none" }}><div style={cardStyle()}><div style={cardLblStyle()}>Business at a glance</div><div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))", gap:12 }}>{[["Farm name",draft.name],["Location",draft.location],["Production mix",draft.productionMix],["Near-term direction",draft.nearTerm],["Financial basis",fa?.accounting?.basis],["Working capital",fa?.budget ? `$${((Number(fa.budget.cash)||0)+(Number(fa.budget.line)||0)-(Number(fa.budget.committed)||0)-(Number(fa.budget.debt)||0)).toLocaleString()}` : ""]].map(([label,value])=><div key={label} style={{ padding:14, background:value?T.bgAlt:"#f2f4f6", borderRadius:8, color:value?T.navy:T.fgS }}><div style={{ fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.05em", marginBottom:5 }}>{label}</div><div style={{ fontSize:14 }}>{value||"Not updated yet"}</div></div>)}</div><p style={{ color:T.fgS, fontSize:12.5, lineHeight:1.5, marginBottom:0 }}>Financial values update from Financial Analysis as records, budgets, and working capital assumptions are completed.</p></div></div><div style={cardStyle({ background:T.blueL, borderColor:"#c8d9e8", marginTop:16 })}><strong>Save profile for Eagle Eye and MFP modules</strong><p style={{ margin:"5px 0 13px", color:T.fgM, fontSize:13, lineHeight:1.5 }}>Saving makes the profile available to Eagle Eye Intelligence, Financial Analysis, Revenue Diversification, and Farm Risk.</p><button type="button" onClick={() => { save(); goFA(1); }} style={btnStyle("primary")}>Save profile and continue to Financial Analysis →</button></div></div>;
+  return <div>{!embedded && <Head eyebrow="Strategic Vision · Profile and SWOT" title="Farm profile and SWOT" sub="This section combines the farm profile, JSON import, and vision-derived SWOT. It stays intentionally empty until the first two vision steps or an uploaded profile provide content." />}<div style={{ display:"flex", gap:24, alignItems:"flex-end", borderBottom:`1px solid ${T.border}`, marginBottom:24 }}><button type="button" onClick={()=>setProfileTab("profile")} style={{ background:"none", border:0, borderBottom:`3px solid ${profileTab==="profile"?T.blue:"transparent"}`, padding:"0 2px 12px", color:profileTab==="profile"?T.blue:T.fgS, fontWeight:700, cursor:"pointer" }}>Farm Profile</button><button type="button" onClick={()=>setProfileTab("swot")} style={{ background:"none", border:0, borderBottom:`3px solid ${profileTab==="swot"?T.blue:"transparent"}`, padding:"0 2px 12px", color:profileTab==="swot"?T.blue:T.fgS, fontWeight:700, cursor:"pointer" }}>Farm SWOT</button><button type="button" onClick={()=>setProfileTab("glance")} style={{ background:"none", border:0, borderBottom:`3px solid ${profileTab==="glance"?T.blue:"transparent"}`, padding:"0 2px 12px", color:profileTab==="glance"?T.blue:T.fgS, fontWeight:700, cursor:"pointer" }}>Business at a glance</button></div><div style={{ display:profileTab==="profile"?"block":"none" }}><div style={cardStyle({ borderTop:`4px solid ${T.blue}`, display:"none" })}><div style={cardLblStyle()}>Bring in an existing profile</div><p style={{ color:T.fgM, fontSize:13.5, lineHeight:1.5, marginTop:0 }}>Upload a Maximum Farm Potential JSON export to prefill these fields. The import stays in this working session until you save it.</p><input type="file" accept=".json,application/json" onChange={importJSON} /></div><div style={cardStyle()}><div style={cardLblStyle()}>Farm profile</div>{field("Farm name","name","e.g., Jensen Family Farms")}{field("Location","location","State and county")}{field("Size and production mix","productionMix","Acres, livestock, and primary enterprises",true)}{field("Business ventures beyond production","ventures","Services, shops, leases, or other ventures",true)}{field("Near-term objective","nearTerm","What should improve in the next 1–3 years?",true)}{field("Long-term direction","longTerm","Where is the farm headed?",true)}{field("Core values","values","What will this operation not trade away?",true)}{field("Core competencies","coreCompetency","What does this operation do well, even if a good neighbor could do it too?",true)}{field("Competitive advantage","advantage","What makes this operation difficult to copy?",true)}</div>{(profile||{}).strategicVision && <div style={cardStyle({ borderTop:`4px solid ${T.moss}` })}><div style={cardLblStyle()}>Standing Strategic Vision</div><div style={{ fontSize:12.5, color:T.fgS, marginBottom:10 }}>Saved {profile.strategicVision.updated} from the Document stage.</div>{(profile.strategicVision.sections||[]).filter(s=>s.text).map(s=><div key={s.key} style={{ marginBottom:10 }}><div style={{ fontSize:11, fontWeight:700, color:T.fgS, textTransform:"uppercase", letterSpacing:"0.05em", marginBottom:2 }}>{s.label}</div><div style={{ fontSize:13.5, color:T.fg, lineHeight:1.55, whiteSpace:"pre-wrap" }}>{s.text}</div></div>)}{(profile.visionShares||[]).length>0 && <div style={{ fontSize:12.5, color:T.fgM, marginTop:6 }}>Shared with: {profile.visionShares.map(s=>`${s.person?`${s.person} (${s.role})`:s.role}, ${s.date}`).join(" · ")}</div>}</div>}</div><div style={{ display:profileTab==="swot"?"block":"none" }}><div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(250px,1fr))", gap:14 }}>{box("Strengths",hasVisionInputs?swot.strengths:"",T.green)}{box("Weaknesses / trade-offs",hasVisionInputs?swot.weaknesses:"",T.amber)}{box("Opportunities",hasVisionInputs?swot.opportunities:"",T.blue)}{box("Threats / conditions",hasVisionInputs?swot.threats:"",T.red)}</div></div><div style={{ display:profileTab==="glance"?"block":"none" }}><div style={cardStyle()}><div style={cardLblStyle()}>Business at a glance</div><div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))", gap:12 }}>{[["Farm name",draft.name],["Location",draft.location],["Production mix",draft.productionMix],["Near-term direction",draft.nearTerm],["Financial basis",fa?.accounting?.basis],["Working capital",fa?.budget ? `$${((Number(fa.budget.cash)||0)+(Number(fa.budget.line)||0)-(Number(fa.budget.committed)||0)-(Number(fa.budget.debt)||0)).toLocaleString()}` : ""]].map(([label,value])=><div key={label} style={{ padding:14, background:value?T.bgAlt:"#f2f4f6", borderRadius:8, color:value?T.navy:T.fgS }}><div style={{ fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.05em", marginBottom:5 }}>{label}</div><div style={{ fontSize:14 }}>{value||"Not updated yet"}</div></div>)}</div><p style={{ color:T.fgS, fontSize:12.5, lineHeight:1.5, marginBottom:0 }}>Financial values update from Financial Analysis as records, budgets, and working capital assumptions are completed.</p></div></div><div style={cardStyle({ background:T.blueL, borderColor:"#c8d9e8", marginTop:16 })}><strong>Save profile for Eagle Eye and MFP modules</strong><p style={{ margin:"5px 0 13px", color:T.fgM, fontSize:13, lineHeight:1.5 }}>Saving makes the profile available to Eagle Eye Intelligence, Financial Analysis, Revenue Diversification, and Farm Risk.</p><button type="button" onClick={() => { save(); goFA(1); }} style={btnStyle("primary")}>Save profile and continue to Financial Analysis →</button></div></div>;
 }
 
 // ── Vision 9 — The document ─────────────────────────────────────────────────
@@ -6884,7 +6880,7 @@ function VIS8({ vis, profile, setProfile }) {
   if (!live.length) {
     return (
       <div>
-        <Head eyebrow={visEyebrow(11)} title="The document" sub="Nothing is approved for the plan yet." />
+        <Head eyebrow={visEyebrow(10)} title="The document" sub="Nothing is approved for the plan yet." />
         <Flag type="warn">Go back to The strategic plan and tick &quot;Approve for the plan&quot; on each section you are ready to share. Only approved sections are assembled here.</Flag>
         {held.length > 0 && (
           <div style={cardStyle()}>
@@ -6900,7 +6896,7 @@ function VIS8({ vis, profile, setProfile }) {
 
   return (
     <div>
-      <Head eyebrow={visEyebrow(11)} title="The document" sub="Your approved sections, assembled automatically into a strategic plan you can share. Sorting notes, trade-offs, and other working material stay in your private record." />
+      <Head eyebrow={visEyebrow(10)} title="The document" sub="Your approved sections, assembled automatically into a strategic plan you can share. Sorting notes, trade-offs, and other working material stay in your private record." />
 
       <div style={{ display:"flex", gap:8, alignItems:"center", borderBottom:`1px solid ${T.border}`, marginBottom:18, flexWrap:"wrap" }}>
         {[["full","Strategic plan"],["short","Short form"]].map(([k,lab]) => {
@@ -7461,7 +7457,7 @@ export default function App() {
     setRD(rec.rd);
     setRisk(rec.risk);
     setLeg(rec.leg);
-    setVisState(rec.vis);
+    setVisState(rec.vis ? { ...rec.vis, stage:Math.min(rec.vis.stage || 1, VIS_STAGES.length) } : rec.vis);
     if (rec.module) setModule(rec.module);
   };
 
@@ -7652,13 +7648,12 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
     : LEG_BODY[stage-1];
   const VIS_BODY = [
   <VIS_INTRO />,
-  <VIS1 vis={vis} setVis={setVis} profile={profile} setProfile={setProfile} goProfile={()=>goVision(VIS_PROFILE_STAGE)} />,
+  <VIS1 vis={vis} setVis={setVis} profile={profile} setProfile={setProfile} goProfile={()=>setModule("eagle-eye")} />,
   <VIS2 vis={vis} setVis={setVis} kind="advantage" />,
   <VIS_VALUES vis={vis} setVis={setVis} profile={profile} />,
   <VIS2 vis={vis} setVis={setVis} kind="value" />,
   <VIS3 vis={vis} setVis={setVis} />, <VIS4 vis={vis} setVis={setVis} />,
     <VIS6 vis={vis} setVis={setVis} />, <VIS7 vis={vis} setVis={setVis} profile={profile} />,
-    <VIS_PROFILE vis={vis} profile={profile} setProfile={setProfile} goFA={goFA} fa={fa} />,
     <VIS8 vis={vis} profile={profile} setProfile={setProfile} />,
     <VIS_ROLLOUT vis={vis} setVis={setVis} goLegacy={()=>{ setModule("legacy"); setLeg(s=>({...s, role:"compare"})); }} />,
   ];
@@ -7789,7 +7784,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
 
       <div style={{ display:"flex", flex:1, overflow:"hidden" }}>
 
-        {isEagleEye ? <EagleEye profile={profile} vision={vis} onBack={() => goVision(VIS_PROFILE_STAGE)} /> : isProfile ? (
+        {isEagleEye ? <EagleEye profile={profile} vision={vis} onBack={() => setModule("vision")} profileSection={<VIS_PROFILE vis={vis} profile={profile} setProfile={setProfile} goFA={goFA} fa={fa} embedded />} /> : isProfile ? (
           <>
             <aside className="mfp-flow-rail" style={{ width:240, background:"#0b5577", borderRight:`1px solid #062f4b`, display:"flex", flexDirection:"column", flexShrink:0, overflowY:"auto" }}>
               <div style={{ padding:"22px 18px 14px" }}>
