@@ -30,7 +30,7 @@ export const OFFERS = {
     description: "Test new income ideas against your people, equipment, market and finances." },
   "financial-revenue": { label: "Financial + Revenue bundle", grants: ["financial", "revenue"], priceInCents: 14900, mode: "payment",
     description: "Both planning modules together, at a lower price than buying them separately." },
-  "eagle-eye": { label: "Eagle Eye Intelligence", grants: ["eagle-eye"], priceInCents: 1900, mode: "subscription", interval: "month",
+  "eagle-eye": { label: "Eagle Eye Intelligence", grants: ["eagle-eye"], priceInCents: 12000, mode: "subscription", interval: "month",
     description: "Ongoing farm signals, market prices and source watch tuned to your profile." },
   risk: { label: "Risk Ready", grants: ["risk"], priceInCents: 9900, mode: "payment",
     description: "A written risk plan covering weather, markets, people and the unexpected." },
