@@ -2332,7 +2332,7 @@ function PeerIncomeBenchmark({ revTier }) {
 
 // ────────────────────────────────────────────────────────────────────────────
 // RD STAGE 2 — Goal alignment
-// ──────────────────────────────��──────────────────────────────────────────────
+// ──────────────────────────────��──────���───────────────────────────────────────
 function RD2({ rd, setRData }) {
   const g = rd.data.goals2 || {};
   const set = (f,v) => setRData(s => ({ ...s, goals2:{ ...(s.goals2||{}), [f]:v } }));
@@ -5945,27 +5945,28 @@ function LEG13({ leg, profile }) {
 const VIS_STAGES = [
   { n:1, label:"Why strategic vision matters" },
   { n:2, label:"Core Competencies and Competitive Advantage" },
-  { n:3, label:"Sort your strengths" },
+  { n:3, label:"Sort your capabilities" },
   { n:4, label:"Core values" },
-  { n:5, label:"Test core values" },
-  { n:6, label:"What it has cost you" },
-  { n:7, label:"Turn it into rules" },
-  { n:8, label:"Who holds this" },
-  { n:9, label:"Where it binds" },
-  { n:10, label:"The statement" },
-  { n:11, label:"Farm profile & SWOT" },
-  { n:12, label:"The document" },
+  { n:5, label:"Clarify core values" },
+  { n:6, label:"Trade-offs" },
+  { n:7, label:"Turn values into rules" },
+  { n:8, label:"Check decision coverage" },
+  { n:9, label:"The strategic plan" },
+  { n:10, label:"Farm profile & SWOT" },
+  { n:11, label:"The document" },
+  { n:12, label:"Rollout guide" },
 ];
-const VIS_PROFILE_STAGE = 11;
+const VIS_PROFILE_STAGE = 10;
 // Single source of truth for how the 12 Strategic Vision stages group into the
 // six steps shown in the top progress map, the sidebar rail, and the eyebrows.
 const VIS_STEPS = [
-  { label:"Capabilities", sub:"What your farm is built on", from:1, to:3 },
+  { label:"Capabilities", sub:"Advantages, competencies & personal strengths", from:1, to:3 },
   { label:"Values", sub:"The principles that guide decisions", from:4, to:6 },
-  { label:"Rules", sub:"Who holds them and where they bind", from:7, to:9 },
-  { label:"Statement", sub:"Your shared strategic direction", from:10, to:10 },
-  { label:"Profile", sub:"The intelligence-ready farm profile", from:11, to:11 },
-  { label:"Document", sub:"Approved vision outputs", from:12, to:12 },
+  { label:"Rules", sub:"Operating rules and the decisions they govern", from:7, to:8 },
+  { label:"Strategic plan", sub:"Your shared strategic direction", from:9, to:9 },
+  { label:"Profile", sub:"The intelligence-ready farm profile", from:10, to:10 },
+  { label:"Document", sub:"The approved plan you share", from:11, to:11 },
+  { label:"Rollout", sub:"Communicate it and keep it current", from:12, to:12 },
 ];
 const visStepIndex = (stage) => Math.max(0, VIS_STEPS.findIndex(s => stage >= s.from && stage <= s.to));
 const visEyebrow = (stage) => `Strategic vision · ${VIS_STEPS[visStepIndex(stage)].label}`;
@@ -6025,22 +6026,26 @@ const VIS_BUILD_PROMPT = {
   hint:"Scale, a relationship nobody else has, a piece of equipment, a certification, a way of doing it that took years. If you can name it, that is the advantage you are building toward.",
 };
 
-// One connective line per stage saying why it follows the last one.
+// Per stage: why it matters to the vision, and a worked example so the step can
+// be completed without a facilitator in the room.
 const VIS_SEQUENCE = {
-  2:"Start here. Everything else in this module works off what you name on this page.",
-  3:"Now sort them. Two questions each, and they decide where your effort is best spent.",
-  4:"Now the values: the principles that decide things when the profitable option is not the right one.",
-  5:"Now test the values. A value only counts if it changes a real decision.",
-  6:"A value that has never cost anything is not steering decisions yet.",
-  7:"Now turn what you have into rules somebody else could actually follow.",
-  8:"Now the harder question: does anyone else in the operation hold this, or just you?",
-  9:"Now connect the rules to the decisions they are meant to govern.",
-  10:"Now assemble it, in your words, and choose what the team sees.",
-  11:"Check the profile and SWOT this vision now feeds.",
-  12:"Last step. This is the version you hand to people.",
+  2:{ why:"Your vision has to be built on what the farm can actually do. Everything later in this module works off the capabilities you name here.", ex:"\u201CWe can hold grain on farm until March, so we rarely sell at harvest lows.\u201D" },
+  3:{ why:"Sorting tells you where effort pays off: protect the advantages, keep the competencies sharp, and hand on or write down the personal strengths before they leave with someone.", ex:"Custom spraying for neighbors is usually a core competency. A 20-year contract with the local creamery is usually a competitive advantage." },
+  4:{ why:"Values are the principles that decide things when the most profitable option is not the right one. They keep the vision from drifting.", ex:"\u201CWe do not take on ground we cannot farm well.\u201D" },
+  5:{ why:"A newly written value is a starting point. Describing what it looks like in practice makes it clear enough for you and your team to act on.", ex:"\u201CStewardship\u201D in practice: we soil test every field every three years and adjust before yields slip." },
+  6:{ why:"Values show their weight when two good options pull in different directions. Thinking through trade-offs helps you see how each value shapes your decisions.", ex:"Turning down a contract, a tenant, or a price because it did not fit how you want to operate." },
+  7:{ why:"Rules translate your values into forward-looking guidance that you and your team can apply, and link each rule to the decisions it governs. A rule can still allow exceptions.", ex:"\u201CWe do not rent ground we cannot farm to our standard, unless the family agrees it is needed to keep a key landlord.\u201D" },
+  8:{ why:"A quick check that every rule is connected to at least one real decision, so the plan shows up where choices are made.", ex:"The borrowing rule governs capital purchases in Financial Analysis and sequencing in Revenue Diversification." },
+  9:{ why:"Bring your approved work together into a strategic plan in your own words. Starter templates and examples are there so you do not write from scratch.", ex:"\u201CWe are a third-generation corn, soybean, and cow-calf operation in Story County.\u201D" },
+  10:{ why:"The profile and SWOT carry this vision into the rest of MFP, so every later module starts from the same direction.", ex:"Your competitive advantage appears as a strength in the SWOT." },
+  11:{ why:"This is the plan you hand to family, employees, and your lender. Only sections you approved appear.", ex:"A one-page plan for the lender file, and a short form for the shop wall." },
+  12:{ why:"A plan only works if people hear it well and it gets revisited. This step helps you plan how to introduce it and keep it current.", ex:"Talk with your successor one-on-one first, then walk the crew through the rules at the spring meeting." },
 };
 const VisSequence = ({ n }) => VIS_SEQUENCE[n] ? (
-  <p style={{ fontSize:13.5, color:T.blue, margin:"0 0 16px", lineHeight:1.6 }}>{VIS_SEQUENCE[n]}</p>
+  <div style={{ display:"flex", flexDirection:"column", gap:6, margin:"0 0 18px", padding:"12px 16px", background:T.blueL, borderRadius:10 }}>
+    <p style={{ fontSize:13.5, color:T.fg, margin:0, lineHeight:1.6 }}><strong style={{ color:T.navy, fontWeight:600 }}>Why this step matters: </strong>{VIS_SEQUENCE[n].why}</p>
+    <p style={{ fontSize:13, color:T.fgM, margin:0, lineHeight:1.55 }}><strong style={{ color:T.navy, fontWeight:600 }}>For example: </strong>{VIS_SEQUENCE[n].ex}</p>
+  </div>
 ) : null;
 
 // Decision points elsewhere in MFP where a rule can actually bind. This is what
@@ -6062,7 +6067,6 @@ const VIS_HOLDERS = [
   { id:"employees", label:"Employees" },
   { id:"advisors",  label:"Lender, accountant, agent" },
 ];
-const VIS_HOLD_LEVEL = ["Never discussed","I assume they agree","We have discussed it","They could state it themselves"];
 
 // Seeds the item list from what the farmer already wrote in the Farm Profile,
 // so the module never re-asks a question they have already answered.
@@ -6112,9 +6116,9 @@ const visStats = (vis) => {
 // ── Vision intro — why this matters, and the vocabulary the module uses ──────
 function VIS_INTRO() {
   const terms = [
-    { h:"Competitive advantage", dot:T.moss, d:"Something your operation does that a well-run neighbor could not easily match, and that would still be true if you stepped back for a year.", e:"The only certified organic storage within 60 miles. A 20-year direct contract with the local creamery." },
-    { h:"Core competency", dot:T.blue, d:"Something you genuinely do well and that keeps you in the game, but that a good operator down the road could also do if they put their mind to it.", e:"Planting and harvesting on time. Equipment that starts when it should. Long days." },
-    { h:"Personal strength", dot:T.amber, d:"A real strength that lives in one person rather than in the business. Valuable, but it leaves when they do.", e:"Landlord relationships one family member has built over thirty years." },
+    { h:"Competitive advantage", dot:T.moss, d:"Something your operation does that a well-run neighbor could not easily match, and that would still be true if you stepped back for a year.", w:"Your vision should protect and build on these first.", e:"The only certified organic storage within 60 miles. A 20-year direct contract with the local creamery." },
+    { h:"Core competency", dot:T.blue, d:"Something you genuinely do well and that keeps you in the game, but that a good operator down the road could also do if they put their mind to it.", w:"These keep the operation competitive. The vision decides which ones to push toward becoming an advantage.", e:"Planting and harvesting on time. Equipment that starts when it should. Long days." },
+    { h:"Personal strength", dot:T.amber, d:"A real strength that lives in one person rather than in the business. Valuable, but it leaves when they do.", w:"The vision needs a plan to hand these on or write them down, especially before a transition.", e:"Landlord relationships one family member has built over thirty years." },
   ];
   const tint = { [T.moss]:T.greenL, [T.blue]:T.blueL, [T.amber]:T.amberL };
   const prose = { fontSize:15, color:T.fg, lineHeight:1.7, margin:0 };
@@ -6141,11 +6145,19 @@ function VIS_INTRO() {
         </div>
         <div style={{ flex:"1 1 340px", display:"flex", flexDirection:"column", justifyContent:"center", gap:14, paddingLeft:24, borderLeft:`2px solid ${T.div}` }}>
           <p style={{ ...prose, margin:0, fontSize:15, lineHeight:1.65, textWrap:"pretty" }}>Most of those calls get made on the day, by whoever is standing there. A strategic vision is simply the answer to <strong style={{ color:T.navy, fontWeight:600 }}>&ldquo;what are we trying to be?&rdquo;</strong> written down clearly enough that the next decision can be checked against it, by you, by a successor, or by a lender reading it cold.</p>
-          <p style={{ ...prose, margin:0, fontSize:15, lineHeight:1.65, color:T.fgM, textWrap:"pretty" }}>It starts with an honest look at what the operation is actually good at. That is where two terms come in, and they are easy to mix up.</p>
+          <p style={{ ...prose, margin:0, fontSize:15, lineHeight:1.65, color:T.fgM, textWrap:"pretty" }}>This module starts with what your farm wants to make possible, then builds a strategic direction from your farm&apos;s reality: what it can actually do, the values that guide it, and the rules that keep decisions on course.</p>
         </div>
       </div>
 
-      {sectionHead("Three words this module uses")}
+      {sectionHead("How to start")}
+      <ol style={{ margin:0, paddingLeft:20, display:"flex", flexDirection:"column", gap:8, fontSize:14.5, color:T.fg, lineHeight:1.6, maxWidth:760 }}>
+        <li>Your answers from the Maximum Farm Potential assessment load into the next page automatically. You review, edit, or remove them rather than starting from a blank page.</li>
+        <li>Each step opens with why it matters and an example, so you can work through it on your own.</li>
+        <li>Nothing goes into the final document until you approve it, and approved work updates your farm profile.</li>
+      </ol>
+
+      {sectionHead("Three kinds of capability")}
+      <p style={{ ...prose, color:T.fgM, marginBottom:20, maxWidth:680 }}><strong style={{ color:T.navy, fontWeight:600 }}>Capabilities</strong> is the umbrella word in the menu for everything your operation is good at. You will sort each capability into one of three kinds, because each kind asks something different of your strategic vision.</p>
       <dl style={{ margin:0, display:"flex", flexWrap:"wrap", gap:14 }}>
         {terms.map((t) => (
           <div key={t.h} style={{ flex:"1 1 240px", display:"flex", flexDirection:"column", background:T.bg, border:`1px solid ${T.border}`, borderRadius:10, overflow:"hidden" }}>
@@ -6153,6 +6165,7 @@ function VIS_INTRO() {
             <div style={{ padding:"18px 20px 16px", display:"flex", flexDirection:"column", gap:10, flex:1 }}>
               <dt style={{ fontSize:16, fontWeight:700, color:T.navy, letterSpacing:"-0.005em" }}>{t.h}</dt>
               <dd style={{ margin:0, fontSize:14, color:T.fg, lineHeight:1.6, flex:1 }}>{t.d}</dd>
+              <dd style={{ margin:0, fontSize:13, color:T.navy, lineHeight:1.55 }}><strong style={{ fontWeight:600 }}>Why it matters: </strong>{t.w}</dd>
             </div>
             <dd style={{ margin:0, padding:"12px 20px 14px", background:tint[t.dot], fontSize:13, color:T.fgM, lineHeight:1.55 }}>
               <span style={{ display:"block", fontSize:10.5, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", color:T.navy, marginBottom:4 }}>For example</span>
@@ -6254,15 +6267,23 @@ function VIS1({ vis, setVis, profile, setProfile, goProfile }) {
   const add = () => { const id = "custom-"+Date.now(); pendingScrollId.current = id; setVis({ items:[...(vis.items || []), { id, kind:"advantage", sourceLabel:"Added here", text:"", tests:{}, verdict:"untested" }], seeded:true }); };
   const addDraft = () => { if (!draftAdvantage.trim()) return; const id = "custom-"+Date.now(); pendingScrollId.current = id; setVis({ items:[...(vis.items||[]), { id, kind:"advantage", sourceLabel:"Added here", text:draftAdvantage.trim(), tests:{}, verdict:"untested" }], seeded:true }); setDraftAdvantage(""); };
   const remove = (id) => setVis({ items: (vis.items || []).filter(i => i.id!==id) });
+  const [savedToProfile, setSavedToProfile] = useState(false);
+  const saveToProfile = () => {
+    const join = (list) => list.map(i => i.text.trim()).filter(Boolean).join("\n");
+    const competencies = items.filter(i => i.sourceLabel === "Core competencies");
+    const advantages = items.filter(i => i.sourceLabel !== "Core competencies");
+    setProfile(s => ({ ...s, coreCompetency: join(competencies), advantage: join(advantages) }));
+    setSavedToProfile(true);
+  };
   const importProfile = e => { const file=e.target.files?.[0]; e.target.value=""; if(!file) return; const reader=new FileReader(); reader.onload=()=>{ try { const imported=profileFromMFPExport(JSON.parse(reader.result)); if(imported) { setProfile(s=>({ ...s, ...imported })); setVis(s=>({ ...s, items:[...(s.items||[]), ...visSeedItems(imported).filter(i=>!s.items?.some(existing=>existing.text===i.text))], seeded:true })); } } catch { window.alert("That profile file could not be imported."); } }; reader.readAsText(file); };
 
   return (
     <div>
-      <Head eyebrow={visEyebrow(2)} title="Core Competencies and Competitive Advantage" sub="Start with the reason customers, employees, landlords, or partners choose this operation over another." /><SectionSteps><div style={cardStyle({ borderTop:`4px solid ${T.blue}`, marginBottom:18 })}><div style={cardLblStyle()}>Bring existing profile</div><p style={{ color:T.fgM, fontSize:13.5, lineHeight:1.5, marginTop:0 }}>Upload a Maximum Farm Potential JSON export to update the profile fields used across the Strategic Vision categories.</p><input type="file" accept=".json,application/json" onChange={importProfile} /></div>
+      <Head eyebrow={visEyebrow(2)} title="Core Competencies and Competitive Advantage" sub="Name your capabilities: the core competencies and competitive advantages behind why customers, employees, landlords, or partners choose this operation." /><SectionSteps><div style={cardStyle({ borderTop:`4px solid ${T.blue}`, marginBottom:18 })}><div style={cardLblStyle()}>Your MFP answers</div><p style={{ color:T.fgM, fontSize:13.5, lineHeight:1.5, marginTop:0 }}>{items.some(i => i.sourceLabel !== "Added here") ? "Your core competencies and competitive advantages from the Maximum Farm Potential assessment are loaded below. Review each one, then save the approved list back to your farm profile." : "Your Maximum Farm Potential answers will appear below once they are loaded. If you have an MFP export file, upload it here."} You can upload a newer MFP export at any time to refresh them.</p><label style={{ fontSize:12.5, color:T.fgM }}>Upload MFP export (.json) <input type="file" accept=".json,application/json" onChange={importProfile} style={{ marginLeft:6 }} /></label></div>
       <div data-section-lead="true" style={{ marginBottom:24, padding:"22px 0", borderBottom:`1px solid ${T.div}` }}><div style={cardLblStyle()}>The capability behind the farm</div><p style={{ fontSize:15, color:T.fgM, lineHeight:1.55, margin:0, maxWidth:560 }}>Let&apos;s start with your core competencies — the things your operation does well. Beyond those, what are the competitive advantages that set your operation apart?</p></div>
       <Flag type="info">Competitive advantages are things your operation does exceptionally well that would be difficult for another operation to copy. They can include your core competencies, plus unique attributes like preferred market access or premium supply contracts.</Flag>
       {!profileHasVision && (<>
-        <Flag type="warn">Your Farm Profile does not have core competencies, competitive advantage, core values, or objectives filled in yet. You can add items here directly, or fill the profile first.
+        <Flag type="warn">We could not find core competencies or competitive advantages from your MFP assessment yet. Upload your MFP export above, or add them here directly.
           {goProfile && <div style={{ marginTop:9 }}><button onClick={goProfile} style={{ ...btnStyle("outline"), fontSize:12, padding:"6px 13px" }}>Open Farm Profile</button></div>}
         </Flag>
         <div style={cardStyle({ borderTop:`4px solid ${T.moss}` })}><div style={cardLblStyle()}>What makes this farm hard to copy?</div><p style={{ fontSize:14, color:T.fgM, lineHeight:1.6, marginTop:0 }}>Think about a capability, relationship, reputation, location, or way of operating that creates value for customers, employees, landlords, or partners.</p><div style={{ fontSize:12.5, color:T.fgS, marginBottom:6 }}>Type your answer, or press the speak button to record it.</div><LegacyVoiceField><textarea value={draftAdvantage} onChange={e=>setDraftAdvantage(e.target.value)} placeholder="In one or two sentences, what is this operation especially good at?" style={inputStyle({ minHeight:100, fontSize:14 })} /></LegacyVoiceField><button type="button" onClick={addDraft} disabled={!draftAdvantage.trim()} style={{ ...btnStyle("primary"), marginTop:12, opacity:draftAdvantage.trim()?1:0.5 }}>Save competitive advantage →</button></div>
@@ -6270,35 +6291,40 @@ function VIS1({ vis, setVis, profile, setProfile, goProfile }) {
 
       {items.length > 0 && (
         <div style={cardStyle()}>
-          <div style={{ fontSize:12.5, color:T.fgM, marginBottom:14, lineHeight:1.55 }}>These advantages were pulled from your Farm Profile. Step through them one at a time: edit anything that came across wrong, split anything that is really two separate advantages, and remove anything you no longer stand behind. Type your edits, or press the speak button to record them.</div>
+          <div style={cardLblStyle()}>Review your capabilities</div>
+          <div style={{ fontSize:12.5, color:T.fgM, marginBottom:14, lineHeight:1.55 }}>{items.some(i => i.sourceLabel !== "Added here") ? "These came from your MFP assessment. " : ""}Step through them one at a time: edit anything that came across wrong, split anything that is really two separate capabilities, and remove anything you no longer stand behind. Type your edits, or press the speak button to record them.</div>
           {items.length > 1 && (
-            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:10, marginBottom:10 }}>
-              <button type="button" onClick={()=>scrollToAdvantage(activeAdvantage-1)} disabled={activeAdvantage===0} aria-label="Previous advantage" style={{ ...btnStyle("outline"), padding:"6px 12px", fontSize:12, opacity:activeAdvantage===0?0.4:1, cursor:activeAdvantage===0?"default":"pointer" }}>← Previous</button>
-              <span style={{ fontSize:12, fontWeight:700, color:T.fgM }}>Advantage {activeAdvantage+1} of {items.length}</span>
-              <button type="button" onClick={()=>scrollToAdvantage(activeAdvantage+1)} disabled={activeAdvantage===items.length-1} aria-label="Next advantage" style={{ ...btnStyle("outline"), padding:"6px 12px", fontSize:12, opacity:activeAdvantage===items.length-1?0.4:1, cursor:activeAdvantage===items.length-1?"default":"pointer" }}>Next →</button>
+            <div style={{ display:"flex", justifyContent:"center", marginBottom:10 }}>
+              <span style={{ fontSize:12.5, fontWeight:700, color:T.navy }}>Capability {activeAdvantage+1} of {items.length}{activeAdvantage < items.length-1 ? " · more to the right" : ""}</span>
             </div>
           )}
-          <div ref={carouselRef} onScroll={(event) => { const track = event.currentTarget; const cardWidth = track.clientWidth + 12; setActiveAdvantage(Math.min(items.length - 1, Math.max(0, Math.round(track.scrollLeft / cardWidth)))); }} style={{ display:"flex", gap:12, overflowX:"auto", overscrollBehaviorX:"contain", scrollSnapType:"x mandatory", padding:"2px 2px 12px", margin:"0 -2px", WebkitOverflowScrolling:"touch" }}>
+          <div style={{ position:"relative", display:"flex", alignItems:"center", gap:8 }}>
+          {items.length > 1 && <button type="button" onClick={()=>scrollToAdvantage(activeAdvantage-1)} disabled={activeAdvantage===0} aria-label="Previous capability" style={{ flexShrink:0, width:36, height:36, borderRadius:"50%", border:`1px solid ${T.border}`, background:T.bg, color:T.navy, fontSize:16, fontWeight:700, cursor:activeAdvantage===0?"default":"pointer", opacity:activeAdvantage===0?0.3:1 }}>←</button>}
+          <div ref={carouselRef} onScroll={(event) => { const track = event.currentTarget; const cardWidth = track.clientWidth + 12; setActiveAdvantage(Math.min(items.length - 1, Math.max(0, Math.round(track.scrollLeft / cardWidth)))); }} style={{ flex:1, minWidth:0, display:"flex", gap:12, overflowX:"auto", overscrollBehaviorX:"contain", scrollSnapType:"x mandatory", padding:"2px 2px 12px", WebkitOverflowScrolling:"touch" }}>
             {items.map((it, index) => (
               <div key={it.id} style={{ flex:"0 0 100%", scrollSnapAlign:"start", border:`1px solid ${T.border}`, borderTop:`4px solid ${T.moss}`, borderRadius:10, padding:"14px 15px", background:T.bg, display:"flex", flexDirection:"column", minHeight:190 }}>
                 <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:10, marginBottom:12 }}>
-                  <span style={{ fontSize:10.5, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", color:T.moss }}>Advantage {index + 1}</span>
-                  <span style={{ fontSize:10.5, color:T.fgS }}>from {it.sourceLabel}</span>
+                  <span style={{ fontSize:10.5, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", color:T.moss }}>Capability {index + 1}</span>
+                  <span style={{ fontSize:10.5, color:T.fgS }}>{it.sourceLabel === "Added here" ? "Added here" : `From MFP · ${it.sourceLabel}`}</span>
                 </div>
                 <LegacyVoiceField><textarea style={inputStyle({ minHeight:82, fontSize:14, flex:1 })} value={it.text} onChange={e=>setItem(it.id,{text:e.target.value})} placeholder="State it as plainly as you can" /></LegacyVoiceField>
                 <button onClick={()=>remove(it.id)} style={{ ...btnStyle("ghost"), alignSelf:"flex-start", marginTop:9, fontSize:11.5 }}>Remove</button>
               </div>
             ))}
   </div>
-  {items.length > 1 && <>
-    <div style={{ display:"flex", justifyContent:"center", alignItems:"center", gap:7, marginTop:4 }} aria-label={`${items.length} advantages`}>
-      {items.map((it, index) => <button key={`dot-${it.id}`} type="button" aria-label={`Show advantage ${index + 1}`} onClick={() => scrollToAdvantage(index)} style={{ width:6, height:6, minWidth:6, maxWidth:6, minHeight:6, maxHeight:6, aspectRatio:"1 / 1", padding:0, margin:0, border:0, borderRadius:"50%", background:index === activeAdvantage ? T.moss : "#c7d0d8", opacity:index === activeAdvantage ? 1 : 0.85, display:"block", lineHeight:0, flex:"0 0 6px", alignSelf:"center", appearance:"none", cursor:"pointer" }} />)}
-    </div>
-    <div style={{ textAlign:"center", fontSize:11.5, color:T.fgS, marginTop:6 }}>Use the arrows above, or swipe on touch screens, to move between advantages.</div>
-  </>}
-  <div style={{ display:"flex", justifyContent:"flex-start", marginTop:12 }}>
-    <button onClick={add} style={{ ...btnStyle("outline"), fontSize:12, padding:"6px 13px" }}>+ Add one</button>
+  {items.length > 1 && <button type="button" onClick={()=>scrollToAdvantage(activeAdvantage+1)} disabled={activeAdvantage===items.length-1} aria-label="Next capability" style={{ flexShrink:0, width:36, height:36, borderRadius:"50%", border:`1px solid ${T.border}`, background:activeAdvantage===items.length-1?T.bg:T.navy, color:activeAdvantage===items.length-1?T.navy:"#fff", fontSize:16, fontWeight:700, cursor:activeAdvantage===items.length-1?"default":"pointer", opacity:activeAdvantage===items.length-1?0.3:1 }}>→</button>}
   </div>
+  {items.length > 1 && <>
+    <div style={{ display:"flex", justifyContent:"center", alignItems:"center", gap:7, marginTop:4 }} aria-label={`${items.length} capabilities`}>
+      {items.map((it, index) => <button key={`dot-${it.id}`} type="button" aria-label={`Show capability ${index + 1}`} onClick={() => scrollToAdvantage(index)} style={{ width:6, height:6, minWidth:6, maxWidth:6, minHeight:6, maxHeight:6, aspectRatio:"1 / 1", padding:0, margin:0, border:0, borderRadius:"50%", background:index === activeAdvantage ? T.moss : "#c7d0d8", opacity:index === activeAdvantage ? 1 : 0.85, display:"block", lineHeight:0, flex:"0 0 6px", alignSelf:"center", appearance:"none", cursor:"pointer" }} />)}
+    </div>
+    <div style={{ textAlign:"center", fontSize:11.5, color:T.fgS, marginTop:6 }}>Use the arrows on either side, or swipe on touch screens, to move between capabilities.</div>
+  </>}
+  <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:10, marginTop:12 }}>
+    <button onClick={add} style={{ ...btnStyle("outline"), fontSize:12, padding:"6px 13px" }}>+ Add one</button>
+    <button type="button" onClick={saveToProfile} style={{ ...btnStyle("primary"), fontSize:12, padding:"7px 14px" }}>Save approved list to farm profile</button>
+  </div>
+  {savedToProfile && <div style={{ marginTop:10 }}><Flag type="ok">Saved to your farm profile. It will be included when you export your profile back to MFP.</Flag></div>}
   </div>
       )}
       {items.length > 0 && (
@@ -6340,10 +6366,37 @@ function VIS1({ vis, setVis, profile, setProfile, goProfile }) {
   const setItem = (id, patch) => setVis({ items: (vis.items||[]).map(i => i.id===id ? { ...i, ...patch } : i) });
   const s = visStats(vis);
 
-  const title = isValuesTest ? "Test core values" : "Sort your strengths";
+  const title = isValuesTest ? "Clarify core values" : "Sort your strengths";
   const eyebrow = isValuesTest ? visEyebrow(5) : visEyebrow(3);
-  const sub = isValuesTest ? "Test whether each value changes a real decision." : "Two questions per item. They decide which kind of strength each one is, which tells you where to put your effort.";
-  if (!items.length) return <div><Head eyebrow={eyebrow} title={title} sub="" /><Flag type="warn">Nothing to test yet. Go back a stage and bring in what you have written.</Flag></div>;
+  const sub = isValuesTest ? "Describe what each value looks like in practice. There is nothing to pass or fail here; the goal is a value clear enough that you and your team can act on it." : "Two questions per item. They decide which kind of strength each one is, which tells you where to put your effort.";
+  if (!items.length) return <div><Head eyebrow={eyebrow} title={title} sub="" /><Flag type="warn">{isValuesTest ? "No core values yet. Go back to Core values and add at least one." : "Nothing to sort yet. Go back a stage and bring in what you have written."}</Flag></div>;
+
+  if (isValuesTest) {
+    const setClarify = (id, key, val) => setVis({ items: (vis.items||[]).map(i => i.id===id ? { ...i, clarify:{ ...(i.clarify||{}), [key]:val } } : i) });
+    return (
+      <div>
+        <Head eyebrow={eyebrow} title={title} sub={sub} />
+        <SectionSteps key={kind}>
+          <Flag type="info">If a value is brand new, describe how you want it to show up going forward. Values that are aspirations today are still worth writing down; the rules step turns them into practice.</Flag>
+          {items.map(it => {
+            const c = it.clarify || {};
+            return (
+              <div key={it.id} style={cardStyle()}>
+                <div style={{ fontSize:10.5, letterSpacing:"0.12em", textTransform:"uppercase", color:T.fgS, marginBottom:4 }}>Value</div>
+                <div style={{ fontSize:15.5, fontWeight:600, color:T.navy, marginBottom:14, lineHeight:1.45 }}>{it.text}</div>
+                {legRow("What does this value look like in practice on your farm?",
+                  <LegacyVoiceField><textarea style={inputStyle({ minHeight:60, fontSize:13.5 })} value={c.practice||""} onChange={e=>setClarify(it.id,"practice",e.target.value)} placeholder="e.g., We return landlord calls the same day, even at harvest." /></LegacyVoiceField>,
+                  "Describe what you do today, or what you want to start doing.")}
+                {legRow("Who on the farm already lives this value, or should?",
+                  <input style={inputStyle()} value={c.who||""} onChange={e=>setClarify(it.id,"who",e.target.value)} placeholder="Family members, employees, a role, or the whole team" />,
+                  "Employees and family can embody your values as much as you do.")}
+              </div>
+            );
+          })}
+        </SectionSteps>
+      </div>
+    );
+  }
   
   return (
   <div>
@@ -6430,7 +6483,7 @@ function VIS1({ vis, setVis, profile, setProfile, goProfile }) {
             </div>
           )}
           {s.personDependent > 0 && <div style={{ marginTop:13 }}><Flag type="info">{s.personDependent === 1 ? "One strength currently travels" : `${s.personDependent} strengths currently travel`} with a person rather than the business. That is the most useful thing this module hands to a succession plan, and the Legacy module picks it up directly.</Flag></div>}
-          {s.real > 0 && <div style={{ marginTop:13 }}><Flag type="ok">{s.real === 1 ? "One competitive advantage" : `${s.real} competitive advantages`} identified. That is what the statement in stage 10 should lead with.</Flag></div>}
+          {s.real > 0 && <div style={{ marginTop:13 }}><Flag type="ok">{s.real === 1 ? "One competitive advantage" : `${s.real} competitive advantages`} identified. That is what your strategic plan should lead with.</Flag></div>}
         </div>
       )}
       </SectionSteps>
@@ -6445,25 +6498,30 @@ function VIS3({ vis, setVis }) {
   const answered = values.filter(v => ((v.tests||{}).cost||"").trim().length > 10).length;
   return (
     <div>
-      <Head eyebrow={visEyebrow(6)} title="What it has cost you" sub="A value becomes real when it changes a decision." />
+      <Head eyebrow={visEyebrow(6)} title="Trade-offs" sub="Most farm decisions are a choice between two reasonable options. A core value is what tips the balance. Thinking through the trade-offs each value asks of you shows how it influences your decisions." />
       <SectionSteps>
       {values.length === 0 ? (
-        <Flag type="warn">No core values recorded yet. Go back to stage 4 and add at least one core value.</Flag>
+        <Flag type="warn">No core values recorded yet. Go back to Core values and add at least one.</Flag>
       ) : (
         <>
-          <Flag type="info">Name one decision, contract, tenant, or price you gave up to keep this value.</Flag>
+          <div style={cardStyle({ borderTop:`4px solid ${T.blue}` })}>
+            <div style={cardLblStyle()}>How to think about it</div>
+            <p style={{ fontSize:13.5, color:T.fgM, margin:"0 0 8px", lineHeight:1.6 }}>For each value, describe a time it led you to choose one option over another, or a choice you expect it to shape in the future. The point is not to prove the value; it is to understand what it asks of the operation.</p>
+            <ul style={{ margin:0, paddingLeft:20, fontSize:13, color:T.fgM, lineHeight:1.7 }}>
+              <li>Declining a contract with better margins because the terms did not fit how you operate</li>
+              <li>Not renewing a tenant, or passing on rented ground, to protect soil or relationships</li>
+              <li>Accepting a lower price to keep a long-standing buyer</li>
+            </ul>
+          </div>
           {values.map(v => (
             <div key={v.id} style={cardStyle()}>
               <div style={{ fontSize:15.5, fontWeight:600, color:T.navy, marginBottom:4, lineHeight:1.45 }}>{v.text}</div>
-              <div style={{ fontSize:13, color:T.fgM, marginBottom:11 }}>What has this cost you, or what have you turned down because of it?</div>
-              <LegacyVoiceField><textarea style={inputStyle({ minHeight:64 })} value={(v.tests||{}).cost||""} onChange={e=>setTest(v.id, e.target.value)} placeholder="A contract you did not take. A tenant you did not renew. A price you did not chase." /></LegacyVoiceField>
+              <div style={{ fontSize:13, color:T.fgM, marginBottom:11 }}>What trade-off has this value led you to make, or which one do you expect it to shape?</div>
+              <LegacyVoiceField><textarea style={inputStyle({ minHeight:64 })} value={(v.tests||{}).cost||""} onChange={e=>setTest(v.id, e.target.value)} placeholder="We chose ___ over ___ because ___." /></LegacyVoiceField>
             </div>
           ))}
-          {answered > 0 && answered < values.length && (
-            <Flag type="warn">{values.length - answered} of {values.length} have no cost recorded. Those are the ones most likely to be aspirations rather than operating values.</Flag>
-          )}
           {answered === values.length && values.length > 0 && (
-            <Flag type="ok">Every value has a real cost behind it. These are governing behaviour rather than describing it, which is what makes them usable as rules in the next stage.</Flag>
+            <Flag type="ok">Each value has a trade-off described. These carry straight into the next step, where each value becomes a rule you can apply to future decisions.</Flag>
           )}
         </>
       )}
@@ -6479,14 +6537,18 @@ function VIS4({ vis, setVis }) {
   const setRule = (i, patch) => setVis({ rules: rules.map((r,k)=>k===i?{...r,...patch}:r) });
   const add = (fromId) => setVis({ rules:[...rules, { id:"r"+Date.now(), fromItem:fromId||"", statement:"", owner:"", exception:"", binds:[] }] });
   const remove = (i) => setVis({ rules: rules.filter((_,k)=>k!==i) });
+  const toggleBind = (i, bindId) => {
+    const cur = rules[i].binds || [];
+    setRule(i, { binds: cur.includes(bindId) ? cur.filter(x=>x!==bindId) : [...cur, bindId] });
+  };
 
   return (
     <div>
-      <Head eyebrow={visEyebrow(7)} title="Turn it into rules" sub="This is where a personal vision becomes an organizational one. A value cannot be followed by an employee. A rule can, and more importantly a rule can be cited back at you." />
+      <Head eyebrow={visEyebrow(7)} title="Turn values into rules" sub="Trade-offs showed how each value works. A rule turns it into forward-looking guidance that you and your team can apply to future decisions. Rules help an organization and everyone in it put core values into practice, and a rule can still allow a stated exception." />
       <SectionSteps>
       <div style={cardStyle({ borderTop:`4px solid ${T.blue}` })}>
         <div style={cardLblStyle()}>What the conversion looks like</div>
-        {[["We value stewardship","We do not rent ground we cannot farm to our own standard, even when the rent is good"],
+        {[["We value stewardship","We do not rent ground we cannot farm to our own standard, unless the owners agree it is needed to keep a key landlord"],
           ["We are known for doing what we said","A landlord hears bad news from us before they hear it anywhere else"],
           ["We are careful with debt","No capital purchase that takes debt-to-asset above forty percent"]].map(([before,after],k)=>(
           <div key={k} style={{ display:"grid", gridTemplateColumns:"1fr auto 1.4fr", gap:12, alignItems:"center", padding:"9px 0", borderBottom:k<2?`1px dashed ${T.border}`:"none" }}>
@@ -6518,18 +6580,28 @@ function VIS4({ vis, setVis }) {
                 </select>
               </div>
             )}
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+            <div style={{ marginBottom:11 }}>
+              <label style={labelStyle}>Which decisions does this rule govern?</label>
+              <div style={{ fontSize:12, color:T.fgS, marginBottom:8 }}>Pick every decision where someone should check this rule first.</div>
+              <div style={{ display:"flex", flexWrap:"wrap", gap:7 }}>
+                {VIS_BINDS.map(b => {
+                  const on = (r.binds||[]).includes(b.id);
+                  return <button key={b.id} type="button" aria-pressed={on} onClick={()=>toggleBind(i,b.id)} title={b.where} style={{ background:on?T.greenL:"#fff", color:on?T.dgreen:T.fgM, border:`1px solid ${on?T.moss:T.border}`, borderRadius:5, padding:"6px 11px", fontSize:12.5, cursor:"pointer", font:"inherit", fontWeight:on?600:400 }}>{b.label}</button>;
+                })}
+              </div>
+            </div>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(220px, 1fr))", gap:12 }}>
               <div>
-                <label style={labelStyle}>Who owns it</label>
-                <input style={inputStyle()} value={r.owner} onChange={e=>setRule(i,{owner:e.target.value})} placeholder="A named person" />
+                <label style={labelStyle}>Who can approve an exception</label>
+                <input style={inputStyle()} value={r.exception} onChange={e=>setRule(i,{exception:e.target.value})} placeholder="A person, role, or group, e.g., the owners together" />
               </div>
               <div>
-                <label style={labelStyle}>How an exception gets made</label>
-                <input style={inputStyle()} value={r.exception} onChange={e=>setRule(i,{exception:e.target.value})} placeholder="Who can override it, and how" />
+                <label style={labelStyle}>Who it applies to <span style={{ fontWeight:400, color:T.fgS }}>(optional)</span></label>
+                <input style={inputStyle()} value={r.owner} onChange={e=>setRule(i,{owner:e.target.value})} placeholder="Everyone, a role, or a team, e.g., the crop crew" />
               </div>
             </div>
             {!r.exception && r.statement && (
-              <div style={{ marginTop:10 }}><Flag type="warn">No exception path. A rule with no stated way to break it openly gets broken quietly the first time it is inconvenient, and then it is dead.</Flag></div>
+              <div style={{ marginTop:10 }}><Flag type="info">Consider naming who can approve an exception. A rule with an open way to make exceptions is easier to keep than one that gets bent quietly.</Flag></div>
             )}
             <button onClick={()=>remove(i)} style={{ ...btnStyle("ghost"), marginTop:10, fontSize:11.5 }}>Remove</button>
           </div>
@@ -6540,56 +6612,83 @@ function VIS4({ vis, setVis }) {
   );
 }
 
-// ── Vision 5 — Who holds this ────────────────────────────────────────────────
-function VIS5({ vis, setVis, goLegacy }) {
-  const h = vis.holders || {};
-  const setH = (id,val) => setVis({ holders:{ ...h, [id]:val } });
-  const assumed = VIS_HOLDERS.filter(p => h[p.id] === 1);
-  const unspoken = VIS_HOLDERS.filter(p => h[p.id] === 0 || h[p.id] === 1);
-  const canState = VIS_HOLDERS.filter(p => h[p.id] === 3);
+// ── Vision 12 — Rollout guide ────────────────────────────────────────────────
+// Turns the approved plan into a communication plan and a review rhythm, so the
+// document becomes an operating process rather than a static file.
+const VIS_COMM_METHODS = ["One-on-one conversation","Family meeting","Team or crew meeting","Share the written plan","Review with an advisor"];
+function VIS_ROLLOUT({ vis, setVis, goLegacy }) {
+  const plan = vis.commPlan || {};
+  const setPlan = (id, patch) => setVis({ commPlan:{ ...plan, [id]:{ ...(plan[id]||{}), ...patch } } });
+  const included = VIS_HOLDERS.filter(p => (plan[p.id]||{}).include);
   return (
     <div>
-      <Head eyebrow={visEyebrow(8)} title="Who holds this" sub="A vision one person holds is a preference. A vision the organization holds is a constraint. The difference is whether anyone else could state it, and whether they could use it to stop something." />
+      <Head eyebrow={visEyebrow(12)} title="Rollout guide" sub="A plan only works if the people it affects hear it well and it gets revisited. Plan how to introduce your values and rules, how disagreement gets handled, and when the plan comes back for review." />
       <SectionSteps>
       <div style={cardStyle()}>
-        <div style={cardLblStyle()}>Where each person actually stands</div>
-        {VIS_HOLDERS.map(p => (
-          <div key={p.id} style={{ padding:"11px 0", borderBottom:`1px solid ${T.div}` }}>
-            <div style={{ fontSize:14, color:T.fg, marginBottom:7 }}>{p.label}</div>
-            <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
-              {VIS_HOLD_LEVEL.map((lab,idx) => {
-                const on = h[p.id] === idx;
-                return <button key={idx} onClick={()=>setH(p.id,idx)} style={{ background:on?T.navy:"#fff", color:on?"#fff":T.fgM, border:`1px solid ${on?T.navy:T.border}`, borderRadius:4, padding:"5px 11px", fontSize:12, cursor:"pointer", font:"inherit", fontWeight:on?600:400 }}>{lab}</button>;
-              })}
+        <div style={cardLblStyle()}>Communication plan</div>
+        <p style={{ fontSize:13.5, color:T.fgM, marginTop:0, lineHeight:1.6 }}>Choose who needs to hear the plan, then decide how and when you will introduce it to each. Many farms start with the successor or spouse one-on-one, then family, then employees, then advisors.</p>
+        {VIS_HOLDERS.map(p => {
+          const row = plan[p.id] || {};
+          return (
+            <div key={p.id} style={{ padding:"12px 0", borderTop:`1px solid ${T.div}` }}>
+              <label style={{ display:"flex", alignItems:"center", gap:9, fontSize:14, fontWeight:600, color:T.navy, cursor:"pointer" }}>
+                <input type="checkbox" checked={!!row.include} onChange={e=>setPlan(p.id,{ include:e.target.checked })} />
+                {p.label}
+              </label>
+              {row.include && (
+                <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(200px, 1fr))", gap:10, marginTop:10 }}>
+                  <label style={{ ...labelStyle, display:"block" }}>How
+                    <select style={inputStyle({ marginTop:6 })} value={row.method||""} onChange={e=>setPlan(p.id,{ method:e.target.value })}>
+                      <option value="">Choose a format</option>
+                      {VIS_COMM_METHODS.map(m => <option key={m} value={m}>{m}</option>)}
+                    </select>
+                  </label>
+                  <label style={{ ...labelStyle, display:"block" }}>When
+                    <input style={inputStyle({ marginTop:6 })} value={row.when||""} onChange={e=>setPlan(p.id,{ when:e.target.value })} placeholder="e.g., before spring planting" />
+                  </label>
+                  <label style={{ ...labelStyle, display:"block", gridColumn:"1 / -1" }}>What they most need to hear
+                    <input style={inputStyle({ marginTop:6 })} value={row.focus||""} onChange={e=>setPlan(p.id,{ focus:e.target.value })} placeholder="e.g., the land and borrowing rules, and who approves exceptions" />
+                  </label>
+                </div>
+              )}
             </div>
+          );
+        })}
+        {included.length > 0 && (
+          <div style={{ marginTop:12 }}>
+            <div style={{ fontSize:12.5, fontWeight:600, color:T.fgM, marginBottom:6 }}>Your rollout order</div>
+            <ol style={{ margin:0, paddingLeft:20, fontSize:13.5, color:T.fg, lineHeight:1.75 }}>
+              {included.map(p => { const r = plan[p.id]; return <li key={p.id}>{p.label}{r.method ? ` · ${r.method}` : ""}{r.when ? ` · ${r.when}` : ""}</li>; })}
+            </ol>
           </div>
-        ))}
+        )}
       </div>
-
-      {assumed.length > 0 && (
-        <div style={cardStyle({ borderLeft:`3px solid ${T.amber}` })}>
-          <div style={cardLblStyle()}>The assumption you have not checked</div>
-          <p style={{ fontSize:14, color:T.fgM, marginTop:0, lineHeight:1.6 }}>
-            You have recorded that {assumed.map(p=>p.label.toLowerCase()).join(", ")} {assumed.length===1?"agrees":"agree"} with this, without having asked. That is an assumption, and unvoiced assumptions are the most common thing families get wrong about each other.
-          </p>
-          <p style={{ fontSize:13.5, color:T.fgM, marginBottom:goLegacy?12:0, lineHeight:1.6 }}>
-            This module can only record what you believe. The Legacy module has a blind compare where both generations answer the same questions independently and the gaps are shown. That is where an assumption gets tested rather than noted.
-          </p>
-          {goLegacy && <button onClick={goLegacy} style={btnStyle("primary")}>Open the Legacy blind compare →</button>}
-        </div>
-      )}
 
       <div style={cardStyle()}>
-        {legRow("Who could stop a decision by pointing at this vision, and would that hold?",
-          <textarea style={inputStyle({ minHeight:70 })} value={vis.whoCanInvoke||""} onChange={e=>setVis({ whoCanInvoke:e.target.value })} placeholder="" />,
-          "If the honest answer is nobody, it is not institutional yet. That is worth knowing and it is fixable.")}
-        {legRow("Has anyone ever disagreed with the direction out loud?",
-          <textarea style={inputStyle({ minHeight:60 })} value={vis.disagreed||""} onChange={e=>setVis({ disagreed:e.target.value })} placeholder="" />,
-          "A vision nobody has ever pushed back on is usually one nobody has engaged with.")}
+        <div style={cardLblStyle()}>Handling disagreement</div>
+        {legRow("When someone disagrees with a value or rule, what happens?",
+          <LegacyVoiceField><textarea style={inputStyle({ minHeight:60 })} value={vis.rolloutDisagree||""} onChange={e=>setVis({ rolloutDisagree:e.target.value })} placeholder="e.g., We note it, and the owners discuss it at the next quarterly meeting." /></LegacyVoiceField>,
+          "Disagreement early is a good sign; it means people are engaging with the plan.")}
+        {goLegacy && <p style={{ fontSize:13, color:T.fgM, margin:"4px 0 10px", lineHeight:1.6 }}>Not sure whether the next generation sees it the same way? The Legacy module has a blind compare where each generation answers independently.</p>}
+        {goLegacy && <button type="button" onClick={goLegacy} style={{ ...btnStyle("outline"), fontSize:12.5 }}>Open the Legacy blind compare →</button>}
       </div>
 
-      {canState.length >= 2 && <Flag type="ok">{canState.length} people could state this themselves. That is the threshold where it starts behaving like an organizational vision rather than the owner's view.</Flag>}
-      {unspoken.length === VIS_HOLDERS.length && <Flag type="warn">Nobody has discussed this yet. The statement in stage 10 is worth producing anyway, because it gives you something concrete to discuss rather than starting from a blank page.</Flag>}
+      <div style={cardStyle()}>
+        <div style={cardLblStyle()}>Keeping it current</div>
+        {legRow("When does the plan get revisited?", <input style={inputStyle()} value={vis.reviewCadence||""} onChange={e=>setVis({ reviewCadence:e.target.value })} placeholder="e.g., every January, or when we take on major debt or new ground" />)}
+        {legRow("Who is responsible for bringing it back to the table?", <input style={inputStyle()} value={vis.rolloutWho||""} onChange={e=>setVis({ rolloutWho:e.target.value })} placeholder="A person or role, e.g., the operations manager" />)}
+        {legRow("Where will the plan be used in day-to-day decisions?", <textarea style={inputStyle({ minHeight:56 })} value={vis.rolloutUse||""} onChange={e=>setVis({ rolloutUse:e.target.value })} placeholder="e.g., We check the rules before every land or equipment decision, and review them with the lender each year." />)}
+      </div>
+
+      <div style={cardStyle({ borderTop:`4px solid ${T.navy}` })}>
+        <div style={cardLblStyle()}>What to expect</div>
+        <ul style={{ margin:0, paddingLeft:20, fontSize:13.5, color:T.fgM, lineHeight:1.75 }}>
+          <li>The first real conversation will likely change something in the plan. That is the process working.</li>
+          <li>Walk people through the rules and the reasons behind them rather than only handing over a copy.</li>
+          <li>When someone points to a rule during a decision, that is the plan doing its job.</li>
+          <li>If nobody has questions, check in with each person directly.</li>
+        </ul>
+      </div>
       </SectionSteps>
     </div>
   );
@@ -6606,16 +6705,16 @@ function VIS6({ vis, setVis }) {
   const unbound = rules.filter(r => r.statement && (r.binds||[]).length === 0);
   return (
     <div>
-      <Head eyebrow={visEyebrow(9)} title="Where it binds" sub="A vision that does not show up where decisions get made is wall decoration. Mark which decisions each rule actually governs." />
+      <Head eyebrow={visEyebrow(8)} title="Check decision coverage" sub="You linked each rule to decisions as you wrote it. Review the full picture here and adjust anything, so every rule shows up where choices actually get made." />
       <SectionSteps>
       {rules.length === 0 ? (
-        <Flag type="warn">No rules yet. Go back to stage 4 and write at least one.</Flag>
+        <Flag type="warn">No rules yet. Go back to Turn values into rules and write at least one.</Flag>
       ) : (
         <>
           {rules.map((r,i) => (
             <div key={r.id} style={cardStyle()}>
               <div style={{ fontSize:15, fontWeight:600, color:T.navy, marginBottom:4, lineHeight:1.45 }}>{r.statement || <span style={{ color:T.fgS, fontStyle:"italic" }}>Unwritten rule</span>}</div>
-              {r.owner && <div style={{ fontSize:12, color:T.fgS, marginBottom:11 }}>Owned by {r.owner}</div>}
+              {(r.owner || r.exception) && <div style={{ fontSize:12, color:T.fgS, marginBottom:11 }}>{[r.owner && `Applies to ${r.owner}`, r.exception && `Exceptions approved by ${r.exception}`].filter(Boolean).join(" · ")}</div>}
               <div style={{ fontSize:12.5, color:T.fgM, marginBottom:9 }}>Which decisions does this govern?</div>
               <div style={{ display:"flex", flexWrap:"wrap", gap:7 }}>
                 {VIS_BINDS.map(b => {
@@ -6636,7 +6735,7 @@ function VIS6({ vis, setVis }) {
             </div>
           ))}
           {unbound.length > 0 && (
-            <Flag type="warn">{unbound.length === 1 ? "One rule governs" : `${unbound.length} rules govern`} no decision yet. A rule that never binds anything is a statement of preference. Either name where it applies or drop it.</Flag>
+            <Flag type="warn">{unbound.length === 1 ? "One rule governs" : `${unbound.length} rules govern`} no decision yet. Pick at least one decision it should guide, or consider whether it belongs in the plan.</Flag>
           )}
         </>
       )}
@@ -6645,7 +6744,16 @@ function VIS6({ vis, setVis }) {
   );
 }
 
-// ── Vision 7 — The statement ─────────────────────────────────────────────────
+const VIS_PLAN_SECTIONS = [
+  { k:"doWhat",     label:"Who we are",            hint:"Two or three sentences: what you raise or provide, where, at what scale, and who runs the operation. Specific enough that a new lender would recognize your farm.", ex:"We are Jensen Family Farms, a 1,800-acre corn, soybean, and cow-calf operation in Story County, Iowa. Three generations farm together today, with Mark and Erin managing day to day.", starter:"We are [farm name], a [size and type of operation] in [location]. [Who runs it today, and how long the family has farmed here.]" },
+  { k:"whyWeWin",   label:"Our competitive advantages", hint:"What sets your operation apart. Lead with competitive advantages; if there are none yet, your strongest core competencies.", ex:"The only certified organic grain storage within 60 miles, and a 20-year direct contract with the local creamery.", starter:"Customers and partners choose us because [advantage]. We also [core competency]." },
+  { k:"values",     label:"Our core values",       hint:"Each value, with a short line on what it looks like in practice.", ex:"Stewardship: we soil test every field every three years and adjust before yields slip.", starter:"[Value]: [what it looks like in practice]" },
+  { k:"wontDo",     label:"Our operating rules",   hint:"The rules that put your values into practice. State them so anyone on the team could apply them.", ex:"No capital purchase that takes debt-to-asset above 40 percent without the owners agreeing together.", starter:"We do not [action], unless [exception and who approves it].\nWe always [action] before [decision]." },
+  { k:"whereGoing", label:"Where we are going",    hint:"Your direction for the next three to ten years. Concrete enough that someone could disagree with it.", ex:"Within five years, add a direct-to-consumer beef line that covers one full-time family salary.", starter:"Within [timeframe], we will [goal], so that [reason]." },
+  { k:"howKnow",    label:"How we will measure progress", hint:"Three or four measures you will check at each review.", ex:"Working capital above 25 percent of expenses. Successor managing the cattle enterprise by 2028.", starter:"1. [Measure and target]\n2. [Measure and target]\n3. [Measure and target]" },
+];
+
+// ── Vision 9 — The strategic plan ────────────────────────────────────────────
 function VIS7({ vis, setVis, profile }) {
   const s = visStats(vis);
   const pub = vis.published || {};
@@ -6660,31 +6768,37 @@ function VIS7({ vis, setVis, profile }) {
   const personDep = (vis.items||[]).filter(i => visVerdictOf(i) === "personal");
   const winners = real.filter(i=>i.kind==="advantage");
 
+  const values = (vis.items||[]).filter(i => i.kind === "value" && i.text && i.text.trim());
+  const p = profile || {};
+  const whoWeAreStarter = `We are ${p.name || "[farm name]"}, a ${p.productionMix || "[type and size of operation]"} in ${p.location || "[location]"}. ${"[How long the family has farmed here, and who runs it today.]"}`;
   const assemble = () => setVis({ published:{
-    doWhat: pub.doWhat || (profile||{}).productionMix || "",
+    doWhat: pub.doWhat || whoWeAreStarter,
     whyWeWin: pub.whyWeWin || (winners.length ? winners : competencies.slice(0,3)).map(i=>i.text).join(". "),
+    values: pub.values || values.map(v => { const pr = (v.clarify||{}).practice; return pr ? `${v.text}: ${pr}` : v.text; }).join("\n"),
     wontDo: pub.wontDo || rules.map(r=>r.statement).join("\n"),
     whereGoing: pub.whereGoing || goals.filter(g=>g.sourceLabel.includes("Long")).map(g=>g.text).join(". ") || goals.map(g=>g.text).join(". "),
     howKnow: pub.howKnow || "",
   }, assembled:true });
 
-  const SECTIONS = [
-    { k:"doWhat",     label:"What we do",            hint:"One line. A specific business, not a category." },
-    { k:"whyWeWin",   label:"Why we win",            hint:"Lead with your competitive advantages. If there are none yet, your strongest core competencies." },
-    { k:"wontDo",     label:"What we will not do",   hint:"The hardest section and the most useful. Your rules go here." },
-    { k:"whereGoing", label:"Where we are going",    hint:"Concrete enough that someone could disagree with it." },
-    { k:"howKnow",    label:"How we will know",      hint:"Three or four measures." },
-  ];
+  const SECTIONS = VIS_PLAN_SECTIONS;
 
   return (
     <div>
-      <Head eyebrow={visEyebrow(10)} title="The statement" sub="Assembled from your own words rather than rewritten. A farm team can tell instantly when a document was not written by the person who runs the place." />
+      <Head eyebrow={visEyebrow(9)} title="The strategic plan" sub="Your approved work assembled into a strategic plan, in your own words. Each section has guidance, an example, and a starter you can edit, so you are never writing from a blank page." />
 
       <SectionSteps>
+      <div style={cardStyle({ borderLeft:`3px solid ${T.blue}` })}>
+        <div style={cardLblStyle()}>How approval works</div>
+        <ol style={{ margin:0, paddingLeft:20, fontSize:13.5, color:T.fgM, lineHeight:1.7 }}>
+          <li>Read and edit each section until it says what you mean.</li>
+          <li>Tick <strong style={{ color:T.navy }}>Approve for the plan</strong> on each section you are ready to share.</li>
+          <li>Only approved sections appear in the document. Everything else, including your sorting notes and trade-offs, stays in your private working record.</li>
+        </ol>
+      </div>
       {!vis.assembled && (
         <div style={cardStyle({ borderTop:`4px solid ${T.moss}` })}>
           <div style={cardLblStyle()}>Build the draft</div>
-          <p style={{ fontSize:14, color:T.fgM, marginTop:0, lineHeight:1.6 }}>This pulls together what survived the tests, the rules you wrote, and your objectives. Every section stays editable and nothing publishes until you approve it.</p>
+          <p style={{ fontSize:14, color:T.fgM, marginTop:0, lineHeight:1.6 }}>This pulls together your competitive advantages, core values, rules, and objectives into a draft plan, with starter text where something is missing.</p>
           <button onClick={assemble} style={btnStyle("primary")}>Assemble the draft →</button>
         </div>
       )}
@@ -6692,7 +6806,7 @@ function VIS7({ vis, setVis, profile }) {
       {vis.assembled && (
         <>
           {personDep.length > 0 && (
-            <Flag type="warn">Staying private: {personDep.length === 1 ? "one advantage that depends" : `${personDep.length} advantages that depend`} on a specific person. Naming a key-person risk in a document handed to the team is rarely what you want. It stays in your working record and carries into Legacy.</Flag>
+            <Flag type="info">Staying private: {personDep.length === 1 ? "one strength that depends" : `${personDep.length} strengths that depend`} on a specific person. These stay in your working record rather than the shared plan, and carry into Legacy.</Flag>
           )}
           {SECTIONS.map(sec => (
             <div key={sec.k} style={cardStyle(approved[sec.k] ? { borderLeft:`3px solid ${T.moss}` } : {})}>
@@ -6700,31 +6814,25 @@ function VIS7({ vis, setVis, profile }) {
                 <div style={cardLblStyle({ marginBottom:0 })}>{sec.label}</div>
                 <label style={{ display:"flex", alignItems:"center", gap:7, fontSize:12.5, color:T.fgM, cursor:"pointer" }}>
                   <input type="checkbox" checked={!!approved[sec.k]} onChange={e=>setApproved(sec.k, e.target.checked)} />
-                  Approved to publish
+                  Approve for the plan
                 </label>
               </div>
-              <div style={{ fontSize:11.5, color:T.fgS, fontStyle:"italic", marginBottom:9 }}>{sec.hint}</div>
-              <textarea style={inputStyle({ minHeight:sec.k==="wontDo"?96:64, fontSize:14, lineHeight:1.65 })} value={pub[sec.k]||""} onChange={e=>setPub(sec.k, e.target.value)} placeholder="" />
+              <div style={{ fontSize:12.5, color:T.fgM, marginBottom:6, lineHeight:1.55 }}>{sec.hint}</div>
+              <div style={{ fontSize:12, color:T.fgS, fontStyle:"italic", marginBottom:9, lineHeight:1.55 }}>Example: {sec.ex}</div>
+              <LegacyVoiceField><textarea style={inputStyle({ minHeight:["wontDo","values"].includes(sec.k)?96:64, fontSize:14, lineHeight:1.65 })} value={pub[sec.k]||""} onChange={e=>setPub(sec.k, e.target.value)} placeholder={sec.starter} /></LegacyVoiceField>
+              {!(pub[sec.k]||"").trim() && <button type="button" onClick={()=>setPub(sec.k, sec.k==="doWhat" ? whoWeAreStarter : sec.starter)} style={{ ...btnStyle("ghost"), marginTop:8, fontSize:12 }}>Use the starter template</button>}
             </div>
           ))}
-
-          <div style={cardStyle({ borderTop:`4px solid ${T.navy}` })}>
-            <div style={cardLblStyle()}>Rolling it out</div>
-            <p style={{ fontSize:13.5, color:T.fgM, marginTop:0, lineHeight:1.6 }}>Handing people a document accomplishes nothing. This is where these usually die.</p>
-            {legRow("Who hears it first, and in what order?", <textarea style={inputStyle({ minHeight:58 })} value={vis.rolloutWho||""} onChange={e=>setVis({ rolloutWho:e.target.value })} placeholder="" />)}
-            {legRow("What happens when someone disagrees?", <textarea style={inputStyle({ minHeight:58 })} value={vis.rolloutDisagree||""} onChange={e=>setVis({ rolloutDisagree:e.target.value })} placeholder="" />, "If the answer is that they do not get to, that is worth knowing about how institutional this really is.")}
-            {legRow("When does this get revisited?", <input style={inputStyle()} value={vis.reviewCadence||""} onChange={e=>setVis({ reviewCadence:e.target.value })} placeholder="A date, or an event that triggers it" />)}
-          </div>
 
           <div style={cardStyle()}>
             <div style={cardLblStyle()}>Where this stands</div>
             <div style={{ display:"flex", gap:26, flexWrap:"wrap", marginBottom:12 }}>
-              {[["Competitive advantages", s.real],["Rules written", s.rules],["Rules that bind a decision", s.boundRules],["Sections approved", SECTIONS.filter(x=>approved[x.k]).length + " of 5"]].map(([lab,n],k)=>(
+              {[["Competitive advantages", s.real],["Rules written", s.rules],["Rules linked to a decision", s.boundRules],["Sections approved", `${SECTIONS.filter(x=>approved[x.k]).length} of ${SECTIONS.length}`]].map(([lab,n],k)=>(
                 <div key={k}><div style={{ fontSize:11, color:T.fgS, marginBottom:3 }}>{lab}</div><div style={{ fontSize:22, fontWeight:600, color:T.navy }}>{n}</div></div>
               ))}
             </div>
-            {s.boundRules === 0 && s.rules > 0 && <Flag type="warn">No rule binds a decision yet. Until one does, this is a statement rather than an operating vision.</Flag>}
-            {SECTIONS.filter(x=>approved[x.k]).length === 5 && <Flag type="ok">Every section approved. Print this, take it to the people in stage 5, and expect the first real conversation to change it.</Flag>}
+            {s.boundRules === 0 && s.rules > 0 && <Flag type="warn">No rule is linked to a decision yet. Link each rule in Turn values into rules so it shows up where choices get made.</Flag>}
+            {SECTIONS.filter(x=>approved[x.k]).length === SECTIONS.length && <Flag type="ok">Every section approved. Your document is ready, and the Rollout guide will help you plan how to introduce it.</Flag>}
           </div>
         </>
       )}
@@ -6760,17 +6868,11 @@ function VIS8({ vis, profile, setProfile }) {
   const pub = vis.published || {};
   const approved = vis.approved || {};
   const rules = (vis.rules || []).filter(r => r.statement && r.statement.trim());
-  const SECTIONS = [
-    { k:"doWhat",     label:"What we do" },
-    { k:"whyWeWin",   label:"Why we win" },
-    { k:"wontDo",     label:"What we will not do" },
-    { k:"whereGoing", label:"Where we are going" },
-    { k:"howKnow",    label:"How we will know" },
-  ];
+  const SECTIONS = VIS_PLAN_SECTIONS;
   const live = SECTIONS.filter(s => approved[s.k] && (pub[s.k]||"").trim());
   const held = SECTIONS.filter(s => !approved[s.k] && (pub[s.k]||"").trim());
   const personDep = (vis.items||[]).filter(i => visVerdictOf(i) === "personal");
-  const farmName = (profile||{}).location ? `${profile.location}` : "";
+  const farmName = (profile||{}).name || (profile||{}).location || "";
 
   // Short form takes the first sentence of each approved section, plus the rules.
   const firstLine = (t) => {
@@ -6781,8 +6883,8 @@ function VIS8({ vis, profile, setProfile }) {
   if (!live.length) {
     return (
       <div>
-        <Head eyebrow={visEyebrow(12)} title="The document" sub="Nothing is approved for publishing yet." />
-        <Flag type="warn">Go back to stage 10 and tick "Approved to publish" on the sections you are willing to stand behind in front of your team. Nothing appears here until you do, which is deliberate.</Flag>
+        <Head eyebrow={visEyebrow(11)} title="The document" sub="Nothing is approved for the plan yet." />
+        <Flag type="warn">Go back to The strategic plan and tick &quot;Approve for the plan&quot; on each section you are ready to share. Only approved sections are assembled here.</Flag>
         {held.length > 0 && (
           <div style={cardStyle()}>
             <div style={cardLblStyle()}>Written but not approved</div>
@@ -6797,10 +6899,10 @@ function VIS8({ vis, profile, setProfile }) {
 
   return (
     <div>
-      <Head eyebrow={visEyebrow(12)} title="The document" sub="What actually gets handed to the team. Only approved sections appear. Everything diagnostic stays in your working record." />
+      <Head eyebrow={visEyebrow(11)} title="The document" sub="Your approved sections, assembled automatically into a strategic plan you can share. Sorting notes, trade-offs, and other working material stay in your private record." />
 
       <div style={{ display:"flex", gap:8, alignItems:"center", borderBottom:`1px solid ${T.border}`, marginBottom:18, flexWrap:"wrap" }}>
-        {[["full","The one-pager"],["short","Short form"],["rollout","Rollout guide"]].map(([k,lab]) => {
+        {[["full","Strategic plan"],["short","Short form"]].map(([k,lab]) => {
           const on = form === k;
           return <button key={k} onClick={()=>setForm(k)} style={{ background:"none", border:"none", borderBottom:`2px solid ${on?T.navy:"transparent"}`, padding:"9px 4px", marginBottom:-1, marginRight:14, cursor:"pointer", font:"inherit", fontSize:14, fontWeight:on?600:500, color:on?T.navy:T.fgS }}>{lab}</button>;
         })}
@@ -6819,8 +6921,8 @@ function VIS8({ vis, profile, setProfile }) {
       {form === "full" && (
         <div style={cardStyle({ padding:"34px 38px" })}>
           <div style={{ borderBottom:`2px solid ${T.navy}`, paddingBottom:14, marginBottom:22 }}>
-            <div style={{ fontSize:10.5, letterSpacing:"0.15em", textTransform:"uppercase", color:T.fgS, marginBottom:5 }}>How we operate</div>
-            <div style={{ fontSize:23, fontWeight:600, color:T.navy, lineHeight:1.25 }}>{farmName || "Our strategic vision"}</div>
+            <div style={{ fontSize:10.5, letterSpacing:"0.15em", textTransform:"uppercase", color:T.fgS, marginBottom:5 }}>Strategic plan</div>
+            <div style={{ fontSize:23, fontWeight:600, color:T.navy, lineHeight:1.25 }}>{farmName || "Our farm"}</div>
             {vis.reviewCadence && <div style={{ fontSize:12, color:T.fgS, marginTop:5 }}>Next review: {vis.reviewCadence}</div>}
           </div>
 
@@ -6834,9 +6936,9 @@ function VIS8({ vis, profile, setProfile }) {
                       <div style={{ fontSize:15, color:T.fg, lineHeight:1.55 }}>{r.statement}</div>
                       {(r.owner || r.exception) && (
                         <div style={{ fontSize:12, color:T.fgS, marginTop:4 }}>
-                          {r.owner && <span>Held by {r.owner}</span>}
+                          {r.owner && <span>Applies to {r.owner}</span>}
                           {r.owner && r.exception && <span> · </span>}
-                          {r.exception && <span>Exception: {r.exception}</span>}
+                          {r.exception && <span>Exceptions approved by {r.exception}</span>}
                         </div>
                       )}
                     </div>
@@ -6874,7 +6976,7 @@ function VIS8({ vis, profile, setProfile }) {
             })}
             {approved.wontDo && rules.length > 0 && (
               <div style={{ marginTop:20, paddingTop:16, borderTop:`1px solid ${T.border}` }}>
-                <span style={{ fontSize:11.5, color:T.fgS, display:"block", marginBottom:9 }}>What we will not do</span>
+                <span style={{ fontSize:11.5, color:T.fgS, display:"block", marginBottom:9 }}>Our operating rules</span>
                 {rules.slice(0,4).map(r => (
                   <div key={r.id} style={{ fontSize:15, color:T.fg, lineHeight:1.5, marginBottom:7, paddingLeft:14, borderLeft:`2px solid ${T.moss}` }}>{r.statement}</div>
                 ))}
@@ -6885,34 +6987,7 @@ function VIS8({ vis, profile, setProfile }) {
         </>
       )}
 
-      {/* ── ROLLOUT GUIDE ── */}
-      {form === "rollout" && (
-        <div style={cardStyle({ padding:"30px 34px" })}>
-          <div style={{ fontSize:11, letterSpacing:"0.13em", textTransform:"uppercase", color:T.fgS, marginBottom:14 }}>Rolling this out</div>
-          <p style={{ fontSize:14.5, color:T.fgM, marginTop:0, lineHeight:1.65 }}>Handing people a document accomplishes nothing on its own. This is the part that decides whether any of it holds.</p>
-
-          {[["Who hears it first", vis.rolloutWho, "Order matters. Anyone who finds out second-hand starts from a worse place."],
-            ["What happens when someone disagrees", vis.rolloutDisagree, "If the honest answer is that they do not get to, this is still the owner's vision rather than the operation's."],
-            ["When it gets revisited", vis.reviewCadence, "A vision with no review date is a document. One with a date is a process."]].map(([lab,val,note],k)=>(
-            <div key={k} style={{ marginBottom:20 }}>
-              <div style={{ fontSize:13.5, fontWeight:600, color:T.navy, marginBottom:5 }}>{lab}</div>
-              {val ? <div style={{ fontSize:14.5, color:T.fg, lineHeight:1.6, marginBottom:5 }}>{val}</div>
-                   : <div style={{ fontSize:13.5, color:T.fgS, fontStyle:"italic", marginBottom:5 }}>Not answered yet. Stage 7 asks this.</div>}
-              <div style={{ fontSize:12, color:T.fgS, lineHeight:1.5 }}>{note}</div>
-            </div>
-          ))}
-
-          <div style={{ borderTop:`1px solid ${T.border}`, paddingTop:16, marginTop:8 }}>
-            <div style={{ fontSize:13.5, fontWeight:600, color:T.navy, marginBottom:9 }}>What to expect</div>
-            <ol style={{ margin:0, paddingLeft:20, fontSize:14, color:T.fgM, lineHeight:1.85 }}>
-              <li>The first real conversation will change something in this document. That is the conversation working, not the document failing.</li>
-              <li>Read the rules out loud rather than handing them over. People agree with documents they never read.</li>
-              <li>The first time someone invokes a rule against a decision you wanted to make is the moment this becomes organizational. Let it hold.</li>
-              <li>If nobody has questions, nobody has engaged. Go back and ask each person directly.</li>
-            </ol>
-          </div>
-        </div>
-      )}
+      <Flag type="info">Next: the Rollout guide helps you plan how to introduce this plan to family, employees, successors, and advisors, and when to revisit it.</Flag>
 
       <VisionShare live={live} pub={pub} rules={rules} profile={profile} setProfile={setProfile} />
     </div>
@@ -7580,10 +7655,11 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
   <VIS2 vis={vis} setVis={setVis} kind="advantage" />,
   <VIS_VALUES vis={vis} setVis={setVis} profile={profile} />,
   <VIS2 vis={vis} setVis={setVis} kind="value" />,
-  <VIS3 vis={vis} setVis={setVis} />, <VIS4 vis={vis} setVis={setVis} />, <VIS5 vis={vis} setVis={setVis} goLegacy={()=>{ setModule("legacy"); setLeg(s=>({...s, role:"compare"})); }} />,
+  <VIS3 vis={vis} setVis={setVis} />, <VIS4 vis={vis} setVis={setVis} />,
     <VIS6 vis={vis} setVis={setVis} />, <VIS7 vis={vis} setVis={setVis} profile={profile} />,
     <VIS_PROFILE vis={vis} profile={profile} setProfile={setProfile} goFA={goFA} fa={fa} />,
     <VIS8 vis={vis} profile={profile} setProfile={setProfile} />,
+    <VIS_ROLLOUT vis={vis} setVis={setVis} goLegacy={()=>{ setModule("legacy"); setLeg(s=>({...s, role:"compare"})); }} />,
   ];
   const body = isFA ? FA_BODY[stage-1] : isRD ? (rdUnlocked ? RD_BODY[stage-1] : <div style={cardStyle({ borderTop:`4px solid ${T.blue}` })}><div style={cardLblStyle()}>Complete the foundation modules first</div><p style={{ color:T.fgM, lineHeight:1.6, marginTop:0 }}>Revenue Diversification uses your Strategic Vision and Financial Analysis results. Complete both modules before starting this flow so multiple farm types, revenue tier, financial health, and SWOT signals are grounded in your farm&apos;s work.</p><div style={{ display:"flex", gap:10, flexWrap:"wrap" }}><button type="button" onClick={()=>setModule("vision")} style={btnStyle("outline")}>Go to Strategic Vision</button><button type="button" onClick={()=>setModule("fa")} style={btnStyle("primary")}>Go to Financial Analysis</button></div></div>) : isLeg ? <div>{legBodyForRole}</div> : isVis ? VIS_BODY[stage-1] : riskBody;
   const moduleName = isVis ? "Strategic Vision" : isFA ? "Financial Analysis" : isLeg ? "Legacy" : isRD ? "Revenue Diversification" : "Risk Ready";
@@ -7716,7 +7792,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
               </div>
   <div style={{ height:1, background:"rgba(255,255,255,0.09)", margin:"0 0 8px" }} />
   <div style={{ padding:"10px 12px 12px" }}>
-    <div style={{ color:"rgba(255,255,255,0.72)", fontSize:10, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:7 }}>Ask your farm record</div>
+    <div style={{ color:"rgba(255,255,255,0.72)", fontSize:10, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:7 }}>Search what you&apos;ve entered</div>
     <FarmKnowledgeSearch state={{ profile, vision:vis, fa, rd, legacy:leg, risk }} onNavigate={(nextModule) => setModule(nextModule)} />
   </div>
   <div style={{ padding:"10px 16px", fontSize:12.5, color:T.fgM, lineHeight:1.6 }}>Fill this in once — Financial Analysis and Revenue Diversification each pull matching fields from here instead of asking twice.</div>
@@ -7754,7 +7830,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
           </div>
           <div style={{ height:1, background:"rgba(255,255,255,0.09)", margin:"0 0 8px" }} />
           <div style={{ padding:"10px 12px 12px" }}>
-            <div style={{ color:"rgba(255,255,255,0.72)", fontSize:10, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:7 }}>Ask your farm record</div>
+            <div style={{ color:"rgba(255,255,255,0.72)", fontSize:10, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:7 }}>Search what you&apos;ve entered</div>
             <FarmKnowledgeSearch state={{ profile, vision:vis, fa, rd, legacy:leg, risk }} onNavigate={(nextModule) => setModule(nextModule)} />
           </div>
           <nav style={{ flex:1, paddingTop:4 }}>
