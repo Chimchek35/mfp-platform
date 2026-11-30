@@ -1,5 +1,7 @@
-const API = "/api/saved-work";
-const FARM_API = "/api/farm";
+import { apiUrl } from "./site.js";
+
+const API = apiUrl("/api/saved-work");
+const FARM_API = apiUrl("/api/farm");
 
 export async function syncSavedWork(record, title = "Farm record") {
   try {

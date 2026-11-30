@@ -1,3 +1,5 @@
+import { withCors } from "../lib/cors.js";
+
 const AMS_BASE = "https://marsapi.ams.usda.gov/services/v1.1";
 const CACHE_TTL_MS = 15 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 12_000;
@@ -58,7 +60,7 @@ async function getReport(reportPattern) {
   return rows;
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
   if (!process.env.USDA_AMS_API_KEY) return res.status(503).json({ status: "unavailable", prices: [] });
   try {
@@ -88,3 +90,5 @@ export default async function handler(req, res) {
     });
   }
 }
+
+export default withCors(handler);

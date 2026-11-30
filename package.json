@@ -3,9 +3,13 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:apps": "npm run build --workspaces",
     "lint": "eslint .",
     "preview": "vite preview"
   },
@@ -20,6 +24,7 @@
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",
     "geist": "^1.8.2",
+    "jose": "^6.2.18",
     "lucide-react": "^1.78.0",
     "mammoth": "^1.13.0",
     "pdfjs-dist": "^6.4.299",

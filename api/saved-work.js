@@ -1,6 +1,7 @@
 import { auth } from "../lib/auth.js";
 import { fromNodeHeaders } from "better-auth/node";
 import { pool } from "../lib/auth.js";
+import { withCors } from "../lib/cors.js";
 
 const MAX_PAYLOAD_BYTES = 900_000;
 
@@ -9,7 +10,7 @@ async function userId(req) {
   return session?.user?.id || null;
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   try {
     const id = await userId(req);
     if (!id) return res.status(401).json({ error: "Authentication required" });
@@ -37,3 +38,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: "Unable to process saved work" });
   }
 }
+
+export default withCors(handler);

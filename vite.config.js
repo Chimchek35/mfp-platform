@@ -9,7 +9,7 @@ import tailwindcss from '@tailwindcss/vite'
 // lib/auth.js reads NODE_ENV at import time, before Vite would set it.
 process.env.NODE_ENV ??= process.argv.includes('build') ? 'production' : 'development'
 const env = loadEnv('development', process.cwd(), '')
-for (const key of ['USDA_AMS_API_KEY', 'BLOB_READ_WRITE_TOKEN', 'DATABASE_URL', 'BETTER_AUTH_SECRET', 'BETTER_AUTH_URL', 'AI_GATEWAY_API_KEY', 'VERCEL_OIDC_TOKEN', 'V0_RUNTIME_URL', 'V0_DEV_APP_URL', 'V0_BUILD_URL', 'V0_SANDBOX_URL', 'STRIPE_SECRET_KEY', 'STRIPE_PUBLISHABLE_KEY', 'NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY', 'STRIPE_WEBHOOK_SECRET']) {
+for (const key of ['USDA_AMS_API_KEY', 'BLOB_READ_WRITE_TOKEN', 'DATABASE_URL', 'BETTER_AUTH_SECRET', 'BETTER_AUTH_URL', 'AI_GATEWAY_API_KEY', 'VERCEL_OIDC_TOKEN', 'V0_RUNTIME_URL', 'V0_DEV_APP_URL', 'V0_BUILD_URL', 'V0_SANDBOX_URL', 'STRIPE_SECRET_KEY', 'STRIPE_PUBLISHABLE_KEY', 'NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY', 'STRIPE_WEBHOOK_SECRET', 'MFP_APP_ORIGINS', 'AUTH_COOKIE_DOMAIN', 'HANDOFF_SECRET', 'LEGACY_ACRES_URL']) {
   if (!process.env[key] && env[key]) process.env[key] = env[key]
 }
 
@@ -23,6 +23,7 @@ const { default: savedWork } = await import('./api/saved-work.js')
 const { default: farm } = await import('./api/farm.js')
 const { default: billing } = await import('./api/billing.js')
 const { default: stripeWebhook } = await import('./api/stripe-webhook.js')
+const { default: handoff } = await import('./api/handoff.js')
 
 // Vercel parses JSON bodies before calling a function; Better Auth reads the
 // raw stream itself, so it is mounted with parsing off.
@@ -71,6 +72,7 @@ function apiRoutes() {
       mountApi(server, '/api/farm', farm, { parseBody: true })
       mountApi(server, '/api/billing', billing, { parseBody: true })
       mountApi(server, '/api/stripe-webhook', stripeWebhook)
+      mountApi(server, '/api/handoff', handoff)
     },
   }
 }

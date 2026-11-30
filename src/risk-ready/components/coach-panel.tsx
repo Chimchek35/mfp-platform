@@ -8,6 +8,9 @@ import { AI_LABEL } from '../lib/config'
 import { buildCoachRequest, type CoachRequest } from '../lib/coach-request'
 import { Btn } from './ui'
 
+// The Risk Ready app calls the hub's API from its own subdomain.
+const COACH_URL = `${(import.meta.env.VITE_HUB_URL || '').replace(/\/$/, '')}/api/coach`
+
 async function askCoach(url: string, { arg }: { arg: CoachRequest }) {
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(arg) })
   if (!res.ok) throw new Error('Coach unavailable')
@@ -17,7 +20,7 @@ async function askCoach(url: string, { arg }: { arg: CoachRequest }) {
 function CoachBody() {
   const { state, ctx } = useStore()
   const tips = coachTips(state.step, ctx)
-  const { trigger, data, isMutating, error, reset } = useSWRMutation('/api/coach', askCoach)
+  const { trigger, data, isMutating, error, reset } = useSWRMutation(COACH_URL, askCoach)
   const [askedStep, setAskedStep] = useState<number | null>(null)
   const showAnswer = data && askedStep === state.step
 

@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import { apiUrl } from "./site.js";
 
 const updates = [
   { impact: "HIGH", type: "POLICY", title: "Next year's biofuel blending volumes are under review", happened: "Federal officials are reviewing how much biofuel must be blended into the fuel supply next year. The sources we follow do not agree on where it lands, so we show the range rather than pick one.", meaning: "The ethanol plant near you is one of your clearest advantages, and it is also a market for your corn. Higher volumes would strengthen demand at that plant and the value of your access to it. A cut would add pressure to a row-crop market your SWOT already shows softening.", direction: "Threat and opportunity", confidence: "Medium on direction, low on timing", horizon: "3 to 6 months", connected: "Strength s2: Ethanol-plant access | Opportunity o3: Regional supply chains | Threat t1: Row-crop softening", sources: "Agency notice A2 · Trade association outlook B3 · Private analyst note C3" },
@@ -35,7 +36,7 @@ function LiveCommodityPrices() {
   const [refreshing, setRefreshing] = useState(false);
   const loadPrices = () => {
     setRefreshing(true);
-    return fetch("/api/market-prices")
+    return fetch(apiUrl("/api/market-prices"))
       .then(async (response) => {
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.message || "Market feed unavailable");

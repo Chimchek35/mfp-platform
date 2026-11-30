@@ -4,6 +4,7 @@ import { useSession } from "./auth-client.js";
 import AccountMenu from "./AccountMenu.jsx";
 import { profileContract, visionContract, financialContract, hasAccess } from "./shared/contracts.js";
 import EagleEye from "./EagleEye.jsx";
+import { HOME_MODULE, apiUrl, externalUrlFor, requestedModule } from "./site.js";
 import UnlockPanel from "./UnlockPanel.jsx";
 import FarmKnowledgeSearch from "./FarmKnowledgeSearch.jsx";
 import { RiskReadyModule, RiskReadyRail, resolvePlan, planProgress, STEPS as RISK_STEPS } from "./risk-ready";
@@ -1377,7 +1378,7 @@ const MAX_DOC_MB = 4;
 const uploadFaDocument = async (file) => {
   if (file.size > MAX_DOC_MB * 1024 * 1024) return { error:`${file.name} is ${(file.size/1024/1024).toFixed(1)} MB. Files must be ${MAX_DOC_MB} MB or smaller.` };
   try {
-    const response = await fetch("/api/upload-documents", { method:"POST", credentials:"include", headers:{ "Content-Type": "application/octet-stream", "X-MFP-Content-Type": file.type || "application/octet-stream", "X-MFP-Filename": encodeURIComponent(file.name), "X-MFP-Record": recordId() }, body:file });
+    const response = await fetch(apiUrl("/api/upload-documents"), { method:"POST", credentials:"include", headers:{ "Content-Type": "application/octet-stream", "X-MFP-Content-Type": file.type || "application/octet-stream", "X-MFP-Filename": encodeURIComponent(file.name), "X-MFP-Record": recordId() }, body:file });
     const text = await response.text();
     let payload = null; try { payload = JSON.parse(text); } catch (e) { payload = null; }
     if (!response.ok || !payload?.pathname) {
@@ -1450,7 +1451,7 @@ function RatioRecordsImport({ fa, setFA }) {
   const useStored = async doc => {
     setBusy(doc.id); setResult(null);
     try {
-      const response = await fetch(`/api/document-content?pathname=${encodeURIComponent(doc.pathname)}`, { credentials:"include", headers:{ "X-MFP-Record": recordId() } });
+      const response = await fetch(`${apiUrl("/api/document-content")}?pathname=${encodeURIComponent(doc.pathname)}`, { credentials:"include", headers:{ "X-MFP-Record": recordId() } });
       const payload = await response.json().catch(() => null);
       if (!response.ok || typeof payload?.text !== "string") throw new Error(payload?.error || `Could not read ${doc.name} from storage.`);
       readTx(readFinancialCsv(payload.text, doc.name), doc.name);
@@ -2334,7 +2335,7 @@ function PeerIncomeBenchmark({ revTier }) {
   );
 }
 
-// ─────────────────────────────────────────────���──────���───────────────────────
+// ──────────────────────────────���──────────────���──────���───────────────────────
 // RD STAGE 2 — Goal alignment
 // ──────────────────────────────��──────�����������───────────────────────────────────────
 function RD2({ rd, setRData }) {
@@ -7415,8 +7416,13 @@ const GENERIC_FARM_FINANCIALS = {
 
 const VisionInlineVisual = ({ stageLabel }) => <div style={{ margin:"4px 0 26px", borderRadius:16, overflow:"hidden", border:`1px solid ${T.div}`, background:T.bgAlt }}><img src="/strategic-vision-roadmap.png" alt="View from a family office window over a diversified farm enterprise with crops, livestock, trucking, a farm store, and construction yard" style={{ display:"block", width:"100%", height:"auto", aspectRatio:"6 / 1", maxHeight:240, objectFit:"cover", objectPosition:"center 58%" }} /><div style={{ display:"flex", justifyContent:"space-between", gap:10, padding:"10px 14px", color:T.fgS, fontSize:11.5 }}><span>{stageLabel}</span><span style={{ color:T.green, fontWeight:700 }}>Vision in progress</span></div></div>;
 
+// A module app always opens on its own module; the hub honours ?module= links
+// from the module apps and otherwise resumes where the record left off.
+const LINKED_MODULE = requestedModule(KNOWN_MODULES);
+const START_MODULE = HOME_MODULE || LINKED_MODULE || "vision";
+
 export default function App() {
-  const [module, setModule] = useState("vision");
+  const [module, setModuleState] = useState(START_MODULE);
   const [profile, setProfile] = useState({ ...GENERIC_FARM_SWOT, ...GENERIC_FARM_STRATEGY });
   // Persistence. `restored` gates the autosave so the initial empty state can
   // never overwrite a saved record before the load has finished.
@@ -7437,6 +7443,14 @@ export default function App() {
   const [accountReadyFor, setAccountReadyFor] = useState(null);
   const [syncState, setSyncState] = useState("idle");
   const [entitlements, setEntitlements] = useState([]);
+
+  // Modules deployed as their own app are opened at their address. Legacy only
+  // leaves once it is unlocked, so the unlock panel can still be shown here.
+  const setModule = (next) => {
+    const leaveFor = next === "legacy" && !hasAccess(entitlements, "legacy") && !HOME_MODULE ? null : externalUrlFor(next);
+    if (leaveFor) { window.location.assign(leaveFor); return; }
+    setModuleState(next);
+  };
 
   // Restore the local record first, then prefer a signed-in server record when available.
   useEffect(() => {
@@ -7514,13 +7528,13 @@ export default function App() {
     setRisk(rec.risk);
     setLeg(rec.leg);
     setVisState(rec.vis ? { ...rec.vis, stage:Math.min(rec.vis.stage || 1, VIS_STAGES.length) } : rec.vis);
-    if (rec.module) setModule(rec.module);
+    if (rec.module && !HOME_MODULE && !LINKED_MODULE && !externalUrlFor(rec.module)) setModuleState(rec.module);
   };
 
   const resetAll = () => {
     clearRecord();
     applyRecord({});
-    setModule("vision");
+    setModuleState(HOME_MODULE || "vision");
     setSavedAt(null);
   };
   const setSucc = (patch) => setLeg(s => ({ ...s, succ:{ ...(s.succ||{}), ...patch } }));

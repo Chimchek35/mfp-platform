@@ -1,13 +1,29 @@
 import { pool } from "../lib/auth.js";
 import { activeEntitlements, ensureFarm, readJsonBody, sessionUserId } from "../lib/farm-data.js";
 import { CONTRACT_VERSION, MODULES, hasAccess } from "../src/shared/contracts.js";
+import { withCors } from "../lib/cors.js";
+import { verifyHandoff } from "../lib/handoff.js";
 
 const MAX_DATA_CHARS = 200_000;
 const isPlainObject = (value) => !!value && typeof value === "object" && !Array.isArray(value);
 
-export default async function handler(req, res) {
+// Legacy Acres reads the shared farm server-to-server with the handoff token it
+// just received, so it can prefill from the profile. That path is read-only.
+async function bearerUserId(req) {
+  const header = req.headers.authorization || "";
+  if (!header.startsWith("Bearer ")) return undefined;
   try {
-    const userId = await sessionUserId(req);
+    return (await verifyHandoff(header.slice(7), "legacy")).sub || null;
+  } catch {
+    return null;
+  }
+}
+
+async function handler(req, res) {
+  try {
+    const bearer = await bearerUserId(req);
+    if (bearer !== undefined && req.method !== "GET") return res.status(405).json({ error: "Read-only token" });
+    const userId = bearer !== undefined ? bearer : await sessionUserId(req);
     if (!userId) return res.status(401).json({ error: "Authentication required" });
     const farm = await ensureFarm(userId);
 
@@ -64,3 +80,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: "Unable to process farm data" });
   }
 }
+
+export default withCors(handler);

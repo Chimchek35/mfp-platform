@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { loadStripe } from "@stripe/stripe-js";
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe-js";
 import { PRODUCTS, formatPrice, offersFor } from "./shared/contracts.js";
+import { apiUrl } from "./site.js";
 
 const stripeByKey = new Map();
 const stripeFor = (key) => {
@@ -11,7 +12,7 @@ const stripeFor = (key) => {
 };
 
 async function postBilling(body) {
-  const response = await fetch("/api/billing", {
+  const response = await fetch(apiUrl("/api/billing"), {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },

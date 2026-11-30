@@ -2,6 +2,7 @@
 import { put } from "@vercel/blob";
 import { auth } from "../lib/auth.js";
 import { fromNodeHeaders } from "better-auth/node";
+import { withCors } from "../lib/cors.js";
 
 // Vercel functions reject request bodies over 4.5 MB, so the cap has to sit below that.
 export const MAX_FILE_BYTES = 4 * 1024 * 1024;
@@ -47,7 +48,7 @@ export async function ownerKey(req) {
   return RECORD_ID.test(recordId) ? `record/${recordId}` : null;
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ error: "Method not allowed" });
@@ -78,3 +79,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: "Storage rejected the file. Try again in a moment." });
   }
 }
+
+export default withCors(handler);
