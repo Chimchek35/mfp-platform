@@ -2332,7 +2332,7 @@ function PeerIncomeBenchmark({ revTier }) {
 
 // ────────────────────────────────────────────────────────────────────────────
 // RD STAGE 2 — Goal alignment
-// ──────────────────────────────��──────�����───────────────────────────────────────
+// ──────────────────────────────��──────�������───────────────────────────────────────
 function RD2({ rd, setRData }) {
   const g = rd.data.goals2 || {};
   const set = (f,v) => setRData(s => ({ ...s, goals2:{ ...(s.goals2||{}), [f]:v } }));
@@ -6242,7 +6242,8 @@ function VIS1({ vis, setVis, profile, setProfile, goProfile }) {
   const [activeAdvantage, setActiveAdvantage] = useState(0);
   const [draftAdvantage, setDraftAdvantage] = useState("");
   const seeded = !!vis.seeded;
-  const profileHasVision = ["coreCompetency","advantage","values","nearTerm","longTerm"].some(f => (profile||{})[f] && String(profile[f]).trim());
+  // The working profile starts from illustrative sample answers; only an uploaded MFP Profile may prefill capabilities.
+  const profileHasVision = !!profile?.profileImported && ["coreCompetency","advantage","values","nearTerm","longTerm"].some(f => (profile||{})[f] && String(profile[f]).trim());
   // Profile answers load automatically as a first draft; asking someone to press
   // a button to import their own answers earns nothing.
   useEffect(() => {
@@ -6352,7 +6353,7 @@ function VIS1({ vis, setVis, profile, setProfile, goProfile }) {
       <div style={cardLblStyle()}>Why this matters</div>
       <p style={{ fontSize:14, color:T.fgM, lineHeight:1.65, margin:0 }}>Core values turn a farm&apos;s identity into a decision filter. They help the household decide what work to accept, how to treat land and people, and what trade-offs are worth making. A value becomes useful when it can change a decision — not when it is only a good-sounding word.</p>
     </div>
-    {!values.length && profile.values && !vis.valuesSeeded && <div style={cardStyle()}><div style={cardLblStyle()}>Bring forward what you already wrote</div><p style={{ fontSize:13, color:T.fgM }}>Your Farm Profile already has a values statement. Start there, then make it more specific if needed.</p><button onClick={seed} style={btnStyle("primary")}>Bring in core values →</button></div>}
+    {!values.length && profile.profileImported && profile.values && !vis.valuesSeeded && <div style={cardStyle()}><div style={cardLblStyle()}>Bring forward what you already wrote</div><p style={{ fontSize:13, color:T.fgM }}>Your Farm Profile already has a values statement. Start there, then make it more specific if needed.</p><button onClick={seed} style={btnStyle("primary")}>Bring in core values →</button></div>}
     <div style={cardStyle()}><div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:12 }}><div style={cardLblStyle({ marginBottom:0 })}>Your core values</div><button onClick={add} style={{ ...btnStyle("outline"), fontSize:12, padding:"6px 13px" }}>+ Add one</button></div>{values.length ? values.map(v=><div key={v.id} style={{ marginBottom:12 }}><LegacyVoiceField><textarea style={inputStyle({ minHeight:64, fontSize:14 })} value={v.text} onChange={e=>setValue(v.id,e.target.value)} placeholder="Name the principle and what it means in practice" /></LegacyVoiceField></div>) : <div style={{ color:T.fgS, fontSize:13 }}>Add the principles you want this operation to be known for.</div>}</div>
     </SectionSteps>
   </div>;
@@ -7192,7 +7193,7 @@ const profileFromMFPExport = (raw) => {
   // A valid v1 assessment profile travels with the text fields so every import
   // path picks it up. An invalid one is left out entirely rather than half-loaded.
   if (isMFPProfile(raw) && !validateProfile(raw)) populated.mfpProfile = importProfile(raw).profile;
-  return Object.keys(populated).length ? populated : null;
+  return Object.keys(populated).length ? { ...populated, profileImported:true } : null;
 };
 
 const profileFromMFPText = (text) => {
@@ -7217,7 +7218,7 @@ const profileFromMFPText = (text) => {
     const match = String(text).match(new RegExp(`(?:^|\\n)\\s*(?:${pattern})\\s*[:—-]\\s*(.+)`, "im"));
     if (match?.[1]?.trim()) profile[field] = match[1].trim();
   }
-  return Object.keys(profile).length ? profile : null;
+  return Object.keys(profile).length ? { ...profile, profileImported:true } : null;
 };
 
 const downloadRecord = (s, label) => {
