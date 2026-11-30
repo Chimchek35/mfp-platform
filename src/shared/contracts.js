@@ -21,6 +21,34 @@ export const PRODUCTS = {
 
 export const PAID_PRODUCTS = Object.keys(PRODUCTS).filter((key) => !PRODUCTS[key].free);
 
+// What can be bought. The server charges from this table, never from the client,
+// so it is the single source of truth for prices. Placeholder amounts for now.
+export const OFFERS = {
+  financial: { label: "Financial Analysis", grants: ["financial"], priceInCents: 9900, mode: "payment",
+    description: "Cash flow, budgets, ratio scorecard and peer benchmarking for your operation." },
+  revenue: { label: "Revenue Diversification", grants: ["revenue"], priceInCents: 7900, mode: "payment",
+    description: "Test new income ideas against your people, equipment, market and finances." },
+  "financial-revenue": { label: "Financial + Revenue bundle", grants: ["financial", "revenue"], priceInCents: 14900, mode: "payment",
+    description: "Both planning modules together, at a lower price than buying them separately." },
+  "eagle-eye": { label: "Eagle Eye Intelligence", grants: ["eagle-eye"], priceInCents: 1900, mode: "subscription", interval: "month",
+    description: "Ongoing farm signals, market prices and source watch tuned to your profile." },
+  risk: { label: "Risk Ready", grants: ["risk"], priceInCents: 9900, mode: "payment",
+    description: "A written risk plan covering weather, markets, people and the unexpected." },
+  legacy: { label: "Legacy Acres", grants: ["legacy"], priceInCents: 9900, mode: "payment",
+    description: "Transition planning for senior and successor generations, side by side." },
+};
+
+// The offers worth showing for a locked product, given what the user already owns.
+export function offersFor(product, entitlements = []) {
+  return Object.entries(OFFERS)
+    .filter(([, offer]) => offer.grants.includes(product))
+    .filter(([, offer]) => offer.grants.every((grant) => !entitlements.includes(grant)))
+    .map(([id, offer]) => ({ id, ...offer }));
+}
+
+export const formatPrice = (offer) =>
+  `$${(offer.priceInCents / 100).toFixed(offer.priceInCents % 100 ? 2 : 0)}${offer.mode === "subscription" ? `/${offer.interval}` : ""}`;
+
 export const hasAccess = (entitlements, product) =>
   !!PRODUCTS[product] && (PRODUCTS[product].free || (entitlements || []).includes(product));
 

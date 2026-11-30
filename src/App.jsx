@@ -4,6 +4,7 @@ import { useSession } from "./auth-client.js";
 import AccountMenu from "./AccountMenu.jsx";
 import { profileContract, visionContract, financialContract, hasAccess } from "./shared/contracts.js";
 import EagleEye from "./EagleEye.jsx";
+import UnlockPanel from "./UnlockPanel.jsx";
 import FarmKnowledgeSearch from "./FarmKnowledgeSearch.jsx";
 import { RiskReadyModule, RiskReadyRail, resolvePlan, planProgress, STEPS as RISK_STEPS } from "./risk-ready";
 import { MFP_BLOCKS, MFP_UNCOVERED_BLOCKS, isMFPProfile, validateProfile, importProfile, applyOverrides as applyProfileOverrides, computeBlockScores, exportProfile, noProfileSummary, coverageOf, to100, clamp5 } from "./mfp-profile.js";
@@ -2333,7 +2334,7 @@ function PeerIncomeBenchmark({ revTier }) {
   );
 }
 
-// ────────────────────────────────────────────────────���───────────────────────
+// ─────────────────────────────────────────────���──────���───────────────────────
 // RD STAGE 2 — Goal alignment
 // ──────────────────────────────��──────�����������───────────────────────────────────────
 function RD2({ rd, setRData }) {
@@ -7553,6 +7554,11 @@ export default function App() {
   const visPct = Math.round(Math.min(vis.stage,visTotal)/visTotal*100);
   const pct = isFA ? faPct : isRD ? rdPct : isLeg ? legPct : isVis ? visPct : riskPct;
   const rdUnlocked = vis.stage >= visTotal && fa.stage >= faTotal;
+  const PRODUCT_OF_MODULE = { fa:"financial", rd:"revenue", risk:"risk", legacy:"legacy", "eagle-eye":"eagle-eye" };
+  const isLocked = (product) => !hasAccess(entitlements, product);
+  const moduleProduct = PRODUCT_OF_MODULE[module];
+  const moduleLocked = !!moduleProduct && isLocked(moduleProduct);
+  const lockTag = (product) => isLocked(product) ? <span style={{ marginLeft:6, fontSize:9.5, fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase", color:T.amberT, background:T.amberL, borderRadius:4, padding:"1px 5px", verticalAlign:"middle" }}>Locked</span> : null;
 
   // Empty string means the stage can advance; otherwise it is the reason shown beside the Next button.
   const advanceBlock = useMemo(() => {
@@ -7769,7 +7775,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
             <div onClick={()=>setModule("eagle-eye")} style={{ padding:"8px 12px", borderRadius:8, cursor:"pointer", background:isEagleEye?T.blueL:"transparent", color:isEagleEye?T.blue:T.fgM, fontWeight:700, fontSize:12 }}>Eagle Eye</div>
           <div onClick={()=>setModule("eagle-eye")} style={{ ...profileTabStyle, background:isEagleEye?T.blueL:"transparent" }}>
             <IconShield />
-            <div><div style={{ ...lblOff, color:isEagleEye?T.blue:T.fgM, fontWeight:isEagleEye?700:600 }}>Eagle Eye Intelligence</div><div style={{ fontSize:10.5, color:T.fgS, marginTop:2 }}>Farm signals & source watch</div></div>
+            <div><div style={{ ...lblOff, color:isEagleEye?T.blue:T.fgM, fontWeight:isEagleEye?700:600 }}>Eagle Eye Intelligence{lockTag("eagle-eye")}</div><div style={{ fontSize:10.5, color:T.fgS, marginTop:2 }}>Farm signals & source watch</div></div>
           </div>
           <div onClick={()=>setModule("vision")} style={visTabStyle}>
             <IconProfile />
@@ -7784,7 +7790,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
           <div onClick={()=>setModule("fa")} style={faTabStyle}>
             <IconChart />
             <div>
-              <div style={isFA?lblOn:lblOff}>Financial Analysis</div>
+              <div style={isFA?lblOn:lblOff}>Financial Analysis{lockTag("financial")}</div>
               <div style={{ display:"flex", alignItems:"center", gap:7, marginTop:3 }}>
                 <div style={{ width:62, height:4, background:T.border, borderRadius:2, overflow:"hidden" }}><div style={{ height:"100%", width:`${faPct}%`, background:T.green, borderRadius:2 }} /></div>
                 <span style={{ fontSize:11, color:T.fgS, whiteSpace:"nowrap" }}>{faPct}%</span>
@@ -7794,7 +7800,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
           <div onClick={()=>setModule("legacy")} style={legTabStyle}>
             <img src="/legacy-acres-logo.png" alt="Legacy Acres" style={{ width:34, height:28, objectFit:"contain", flexShrink:0 }} />
             <div>
-              <div style={isLeg?lblOn:lblOff}>Legacy</div>
+              <div style={isLeg?lblOn:lblOff}>Legacy{lockTag("legacy")}</div>
               <div style={{ display:"flex", alignItems:"center", gap:7, marginTop:3 }}>
                 <div style={{ width:62, height:4, background:T.border, borderRadius:2, overflow:"hidden" }}><div style={{ height:"100%", width:`${legPct}%`, background:T.green, borderRadius:2 }} /></div>
                 <span style={{ fontSize:11, color:T.fgS, whiteSpace:"nowrap" }}>{legPct}%</span>
@@ -7804,7 +7810,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
           <div title={rdUnlocked?"Start Revenue Diversification":"Complete Strategic Vision and Financial Analysis first"} onClick={()=>rdUnlocked&&setModule("rd")} style={{ ...rdTabStyle, opacity:rdUnlocked?1:0.5, cursor:rdUnlocked?"pointer":"not-allowed" }}>
             <IconSprout />
             <div>
-              <div style={isRD?lblOn:lblOff}>Revenue Diversification</div>
+              <div style={isRD?lblOn:lblOff}>Revenue Diversification{lockTag("revenue")}</div>
               <div style={{ display:"flex", alignItems:"center", gap:7, marginTop:3 }}>
                 <div style={{ width:62, height:4, background:T.border, borderRadius:2, overflow:"hidden" }}><div style={{ height:"100%", width:`${rdPct}%`, background:T.green, borderRadius:2 }} /></div>
                 <span style={{ fontSize:11, color:T.fgS, whiteSpace:"nowrap" }}>{rd.stage===1 && Object.keys(rd.data).length===0 ? "Continues from FA" : `${rdPct}%`}</span>
@@ -7814,7 +7820,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
           <div onClick={()=>setModule("risk")} style={riskTabStyle}>
             <img src="/nationwide-logo.svg" alt="Nationwide" style={{ width:26, height:28, objectFit:"contain", flexShrink:0 }} />
             <div>
-              <div style={isRisk?lblOn:lblOff}>Risk Ready</div>
+              <div style={isRisk?lblOn:lblOff}>Risk Ready{lockTag("risk")}</div>
               <div style={{ display:"flex", alignItems:"center", gap:7, marginTop:3 }}>
                 <div style={{ width:62, height:4, background:T.border, borderRadius:2, overflow:"hidden" }}><div style={{ height:"100%", width:`${riskPct}%`, background:T.green, borderRadius:2 }} /></div>
                 <span style={{ fontSize:11, color:T.fgS, whiteSpace:"nowrap" }}>{riskPct}%</span>
@@ -7839,7 +7845,11 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
 
       <div style={{ display:"flex", flex:1, overflow:"hidden" }}>
 
-        {isEagleEye ? <EagleEye profile={profile} vision={vis} onBack={() => setModule("vision")} profileSection={<VIS_PROFILE vis={vis} profile={profile} setProfile={setProfile} goFA={goFA} fa={fa} embedded />} /> : isProfile ? (
+        {moduleLocked ? (
+          <div className="mfp-flow-main" style={{ flex:1, overflowY:"auto" }}>
+            <UnlockPanel ui={{ T, btnStyle, Flag }} product={moduleProduct} signedIn={!!accountId} entitlements={entitlements} onUnlocked={setEntitlements} />
+          </div>
+        ) : isEagleEye ? <EagleEye profile={profile} vision={vis} onBack={() => setModule("vision")} profileSection={<VIS_PROFILE vis={vis} profile={profile} setProfile={setProfile} goFA={goFA} fa={fa} embedded />} /> : isProfile ? (
           <>
             <aside className="mfp-flow-rail" style={{ width:240, background:"#0b5577", borderRight:`1px solid #062f4b`, display:"flex", flexDirection:"column", flexShrink:0, overflowY:"auto" }}>
               <div style={{ padding:"22px 18px 14px" }}>

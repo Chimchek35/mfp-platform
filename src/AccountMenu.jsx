@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { signIn, signOut, signUp } from "./auth-client.js";
 
@@ -78,6 +78,12 @@ export default function AccountMenu({ ui, session, pending, syncState }) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const user = session?.user;
+
+  useEffect(() => {
+    const open = () => setDialogOpen(true);
+    window.addEventListener("mfp:open-sign-in", open);
+    return () => window.removeEventListener("mfp:open-sign-in", open);
+  }, []);
 
   if (pending) return <div aria-hidden="true" style={{ width: 38, height: 38, borderRadius: "50%", background: T.silver }} />;
 
