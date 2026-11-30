@@ -1,6 +1,6 @@
 import { pool } from "../lib/auth.js";
 import { activeEntitlements, ensureFarm, readJsonBody, sessionUserId } from "../lib/farm-data.js";
-import { CONTRACT_VERSION, MODULES } from "../src/shared/contracts.js";
+import { CONTRACT_VERSION, MODULES, hasAccess } from "../src/shared/contracts.js";
 
 const MAX_DATA_CHARS = 200_000;
 const isPlainObject = (value) => !!value && typeof value === "object" && !Array.isArray(value);
@@ -41,6 +41,9 @@ export default async function handler(req, res) {
 
       if (body.kind === "output") {
         if (!MODULES.includes(body.module)) return res.status(400).json({ error: "Unknown module" });
+        if (!hasAccess(await activeEntitlements(userId), body.module)) {
+          return res.status(403).json({ error: "Module not unlocked" });
+        }
         await pool.query(
           `INSERT INTO "module_output" ("farmId", "module", "contractVersion", "data", "completedAt", "updatedAt")
            VALUES ($1, $2, $3, $4, CASE WHEN $5 THEN now() ELSE NULL END, now())

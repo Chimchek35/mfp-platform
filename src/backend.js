@@ -55,10 +55,10 @@ async function putIfChanged(key, body) {
   }
 }
 
-export async function syncFarmContracts({ profile, outputs }) {
-  const jobs = [putIfChanged("profile", { kind: "profile", data: profile.data, imported: profile.imported })];
+export async function syncFarmContracts({ accountId, profile, outputs }) {
+  const jobs = [putIfChanged(`${accountId}:profile`, { kind: "profile", data: profile.data, imported: profile.imported })];
   for (const [module, output] of Object.entries(outputs)) {
-    jobs.push(putIfChanged(`output:${module}`, { kind: "output", module, data: output.data, completed: output.completed }));
+    jobs.push(putIfChanged(`${accountId}:output:${module}`, { kind: "output", module, data: output.data, completed: output.completed }));
   }
   const results = await Promise.all(jobs);
   return results.every(Boolean);

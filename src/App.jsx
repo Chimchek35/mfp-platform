@@ -1,8 +1,8 @@
 import { Children, Fragment, isValidElement, useState, useMemo, useRef, useEffect } from "react";
-import { loadSavedWork, syncSavedWork, syncFarmContracts, resetFarmSyncCache } from "./backend.js";
+import { loadSavedWork, loadFarm, syncSavedWork, syncFarmContracts, resetFarmSyncCache } from "./backend.js";
 import { useSession } from "./auth-client.js";
 import AccountMenu from "./AccountMenu.jsx";
-import { profileContract, visionContract, financialContract } from "./shared/contracts.js";
+import { profileContract, visionContract, financialContract, hasAccess } from "./shared/contracts.js";
 import EagleEye from "./EagleEye.jsx";
 import FarmKnowledgeSearch from "./FarmKnowledgeSearch.jsx";
 import { RiskReadyModule, RiskReadyRail, resolvePlan, planProgress, STEPS as RISK_STEPS } from "./risk-ready";
@@ -2333,7 +2333,7 @@ function PeerIncomeBenchmark({ revTier }) {
   );
 }
 
-// ────────────────────────────────────────────────────────────────────────────
+// ────────────────────────────────────────────────────���───────────────────────
 // RD STAGE 2 — Goal alignment
 // ──────────────────────────────��──────�����������───────────────────────────────────────
 function RD2({ rd, setRData }) {
@@ -7072,9 +7072,11 @@ const buildRecord = (s) => ({
   profile: s.profile, fa: s.fa, rd: s.rd, risk: s.risk, leg: s.leg, vis: s.vis,
 });
 
-const saveRecord = (s) => {
+// ownerId ties this browser's copy to the account that wrote it, so the next
+// person to sign in on a shared computer never inherits it.
+const saveRecord = (s, ownerId = null) => {
   try {
-    window.localStorage.setItem(MFP_STORE_KEY, JSON.stringify(buildRecord(s)));
+    window.localStorage.setItem(MFP_STORE_KEY, JSON.stringify({ ...buildRecord(s), ownerId }));
     return { ok:true };
   } catch (e) {
     // Quota is the realistic failure here, not a missing API.
@@ -7433,6 +7435,7 @@ export default function App() {
   // so a fresh browser can never overwrite work saved from another computer.
   const [accountReadyFor, setAccountReadyFor] = useState(null);
   const [syncState, setSyncState] = useState("idle");
+  const [entitlements, setEntitlements] = useState([]);
 
   // Restore the local record first, then prefer a signed-in server record when available.
   useEffect(() => {
@@ -7446,48 +7449,61 @@ export default function App() {
     setRestored(true);
   }, []);
 
-  // On sign-in, the account copy wins when it is newer than this browser's copy.
+  // On sign-in, the account copy wins when it is newer than this browser's own
+  // copy. A copy written by a different account is never kept or uploaded.
   useEffect(() => {
-    if (!restored) return;
-    if (!accountId) { setAccountReadyFor(null); resetFarmSyncCache(); return; }
+    if (!restored || sessionPending) return;
+    resetFarmSyncCache();
+    const local = loadRecord();
+    if (!accountId) {
+      setAccountReadyFor(null);
+      setEntitlements([]);
+      // Signing out (or an expired session) must not leave the account's farm data on a shared computer.
+      if (local?.ownerId) resetAll();
+      return;
+    }
+    const localIsOwn = !!local && (!local.ownerId || local.ownerId === accountId);
+    if (local && !localIsOwn) resetAll();
     let cancelled = false;
-    loadSavedWork().then(serverRecord => {
+    Promise.all([loadSavedWork(), loadFarm()]).then(([serverRecord, farmData]) => {
       if (cancelled) return;
-      const localSavedAt = loadRecord()?.savedAt;
+      const localSavedAt = localIsOwn ? local.savedAt : null;
       if (serverRecord && (!localSavedAt || new Date(serverRecord.savedAt) > new Date(localSavedAt))) {
         applyRecord(serverRecord);
         if (serverRecord.savedAt) setSavedAt(serverRecord.savedAt);
       }
+      setEntitlements(farmData?.entitlements || []);
       setAccountReadyFor(accountId);
     });
     return () => { cancelled = true; };
-  }, [restored, accountId]);
+  }, [restored, sessionPending, accountId]);
 
   // Autosave, debounced so it does not write on every keystroke.
   useEffect(() => {
-    if (!restored) return;
+    // Hold off until the session and account record have settled, so this
+    // browser's copy is never stamped with the wrong owner.
+    if (!restored || sessionPending || (accountId && accountReadyFor !== accountId)) return;
     const t = setTimeout(async () => {
       const record = { module, profile, fa, rd, risk, leg, vis };
       if (storageOk) {
-        const r = saveRecord(record);
+        const r = saveRecord(record, accountId);
         if (r.ok) setSavedAt(new Date().toISOString());
       }
-      if (!accountId || accountReadyFor !== accountId) return;
+      if (!accountId) return;
+      const outputs = {
+        vision: visionContract(vis, { totalStages: VIS_STAGES.length, verdictOf: visVerdictOf }),
+        financial: financialContract(fa, { totalStages: FA_STAGES.length }),
+      };
+      const unlockedOutputs = Object.fromEntries(Object.entries(outputs).filter(([product]) => hasAccess(entitlements, product)));
       setSyncState("saving");
       const [recordOk, contractsOk] = await Promise.all([
         syncSavedWork({ ...buildRecord(record), savedAt: new Date().toISOString() }, profile.location || "Farm record"),
-        syncFarmContracts({
-          profile: profileContract(profile),
-          outputs: {
-            vision: visionContract(vis, { totalStages: VIS_STAGES.length, verdictOf: visVerdictOf }),
-            financial: financialContract(fa, { totalStages: FA_STAGES.length }),
-          },
-        }),
+        syncFarmContracts({ accountId, profile: profileContract(profile), outputs: unlockedOutputs }),
       ]);
       setSyncState(recordOk && contractsOk ? "saved" : "error");
     }, 800);
     return () => clearTimeout(t);
-  }, [restored, storageOk, accountId, accountReadyFor, module, profile, fa, rd, risk, leg, vis]);
+  }, [restored, storageOk, sessionPending, accountId, accountReadyFor, entitlements, module, profile, fa, rd, risk, leg, vis]);
 
   const applyRecord = (raw) => {
     const rec = normalizeRecord(raw);
