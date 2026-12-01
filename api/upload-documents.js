@@ -2,6 +2,10 @@
 import { put } from "@vercel/blob";
 import { auth } from "../lib/auth.js";
 import { fromNodeHeaders } from "better-auth/node";
+import { withCors } from "../lib/cors.js";
+import { clientIp, underLimit } from "../lib/rate-limit.js";
+
+const UPLOADS_PER_HOUR = 30;
 
 // Vercel functions reject request bodies over 4.5 MB, so the cap has to sit below that.
 export const MAX_FILE_BYTES = 4 * 1024 * 1024;
@@ -24,11 +28,8 @@ async function readBody(req) {
 
 const MIME_BY_EXT = { pdf:"application/pdf", csv:"text/csv", xls:"application/vnd.ms-excel", xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", png:"image/png", jpg:"image/jpeg", jpeg:"image/jpeg" };
 
-// The declared type comes from a custom header because the transport Content-Type is
-// pinned to octet-stream; an older browser bundle still sends it as the Content-Type.
-function documentType(req, name) {
-  const declared = String(req.headers["x-mfp-content-type"] || req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
-  if (declared && declared !== "application/octet-stream") return declared.slice(0, 120);
+// The stored type comes from the validated extension, never from a client header.
+function documentType(name) {
   const ext = name.split(".").pop().toLowerCase();
   return MIME_BY_EXT[ext] || "application/octet-stream";
 }
@@ -47,7 +48,7 @@ export async function ownerKey(req) {
   return RECORD_ID.test(recordId) ? `record/${recordId}` : null;
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ error: "Method not allowed" });
@@ -62,7 +63,13 @@ export default async function handler(req, res) {
 
     const name = decodeURIComponent(String(req.headers["x-mfp-filename"] || "")).trim();
     if (!name || !ALLOWED_EXT.test(name)) return res.status(400).json({ error: "Only PDF, CSV, XLS, XLSX, PNG and JPG files are accepted." });
-    const type = documentType(req, name);
+    const type = documentType(name);
+
+    const [ipOk, ownerOk] = await Promise.all([
+      underLimit(`upload:ip:${clientIp(req)}`, UPLOADS_PER_HOUR, 3600),
+      underLimit(`upload:owner:${owner}`, UPLOADS_PER_HOUR, 3600),
+    ]);
+    if (!ipOk || !ownerOk) return res.status(429).json({ error: "Too many uploads. Try again in an hour." });
 
     const bytes = await readBody(req);
     if (!bytes.length) return res.status(400).json({ error: "The file arrived empty." });
@@ -78,3 +85,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: "Storage rejected the file. Try again in a moment." });
   }
 }
+
+export default withCors(handler);

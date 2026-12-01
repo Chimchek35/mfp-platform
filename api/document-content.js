@@ -1,6 +1,7 @@
 /* global process */
 import { get } from "@vercel/blob";
 import { ownerKey } from "./upload-documents.js";
+import { withCors } from "../lib/cors.js";
 
 // Returns the text of a stored CSV so the ratio deep dive can reuse a document that was
 // uploaded earlier. Only CSVs are served, only from the caller's own storage prefix, and
@@ -8,7 +9,7 @@ import { ownerKey } from "./upload-documents.js";
 const MAX_TEXT_BYTES = 4 * 1024 * 1024;
 const PATHNAME = /^financial-analysis\/(user|record)\/[A-Za-z0-9-]+\/\d+-[A-Za-z0-9._-]+\.csv$/i;
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
     return res.status(405).json({ error: "Method not allowed" });
@@ -37,3 +38,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: "Could not read that document from storage." });
   }
 }
+
+export default withCors(handler);

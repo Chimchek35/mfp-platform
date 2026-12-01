@@ -1,5 +1,10 @@
 import { generateText } from "ai";
 import { z } from "zod";
+import { withCors } from "../lib/cors.js";
+import { clientIp, underLimit } from "../lib/rate-limit.js";
+
+// Over the limit the coach quietly falls back to the rules-based answer.
+const COACH_LIMIT_PER_HOUR = 40;
 
 /** AI Gateway model for the Risk Ready coach. The module works fully without AI. */
 const AI_MODEL = "anthropic/claude-haiku-5.5";
@@ -24,7 +29,7 @@ async function readJson(req) {
   try { return raw ? JSON.parse(raw) : null; } catch { return null; }
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   const parsed = bodySchema.safeParse(await readJson(req));
   if (!parsed.success) return res.status(400).json({ error: "Invalid request" });
@@ -32,6 +37,15 @@ export default async function handler(req, res) {
   const { stepTitle, summary, fallback } = parsed.data;
   const hasAI = !!(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN);
   if (!hasAI) return res.status(200).json({ source: "rules", text: fallback });
+
+  try {
+    if (!(await underLimit(`coach:ip:${clientIp(req)}`, COACH_LIMIT_PER_HOUR, 3600))) {
+      return res.status(200).json({ source: "rules", text: fallback });
+    }
+  } catch (error) {
+    console.error("[mfp] coach rate limit check failed", error);
+    return res.status(200).json({ source: "rules", text: fallback });
+  }
 
   try {
     const { text } = await generateText({
@@ -46,3 +60,5 @@ export default async function handler(req, res) {
     return res.status(200).json({ source: "rules", text: fallback });
   }
 }
+
+export default withCors(handler);

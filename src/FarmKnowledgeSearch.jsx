@@ -29,7 +29,7 @@ export default function FarmKnowledgeSearch({ state, onNavigate }) {
     const terms = rawTerms.flatMap((term) => aliases[term] || [term]);
     return entries.filter((entry) => terms.some((term) => `${entry.key} ${entry.value} ${entry.label}`.toLowerCase().includes(term))).slice(0, 6);
   }, [entries, query, submittedQuery]);
-  const answer = results.length ? `I found ${results.length} saved ${results.length === 1 ? "answer" : "answers"} in your farm record.` : submittedQuery.trim() ? "I could not find that in the work saved on this browser yet." : "Ask about anything you have already entered.";
+  const answer = results.length ? `I found ${results.length} saved ${results.length === 1 ? "answer" : "answers"} in what you have entered so far.` : submittedQuery.trim() ? "I could not find that in the work saved on this browser yet." : "Ask about anything you have already entered.";
   return <div style={{ position: "relative", width: "100%" }}>
     <form onSubmit={(event) => { event.preventDefault(); if (query.trim()) { setSubmittedQuery(query.trim()); setOpen(true); } }} role="search">
       <label htmlFor="farm-knowledge-search" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>Ask your farm record</label>

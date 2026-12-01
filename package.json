@@ -3,14 +3,20 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:apps": "npm run build --workspaces",
     "lint": "eslint .",
     "preview": "vite preview"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@stripe/react-stripe-js": "^7.1.0",
+    "@stripe/stripe-js": "^10.4.0",
     "@vercel/blob": "^2.8.2",
     "ai": "^7.0.181",
     "better-auth": "^1.7.12",
@@ -18,12 +24,14 @@
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",
     "geist": "^1.8.2",
+    "jose": "^6.2.18",
     "lucide-react": "^1.78.0",
     "mammoth": "^1.13.0",
     "pdfjs-dist": "^6.4.299",
     "pg": "^8.23.1",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
+    "stripe": "^23.2.0",
     "swr": "^2.5.1",
     "tailwind-merge": "^3.7.1",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
