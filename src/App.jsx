@@ -7417,8 +7417,7 @@ const GENERIC_FARM_FINANCIALS = {
 
 const VisionInlineVisual = ({ stageLabel }) => <div style={{ margin:"4px 0 26px", borderRadius:16, overflow:"hidden", border:`1px solid ${T.div}`, background:T.bgAlt }}><img src="/strategic-vision-roadmap.png" alt="View from a family office window over a diversified farm enterprise with crops, livestock, trucking, a farm store, and construction yard" style={{ display:"block", width:"100%", height:"auto", aspectRatio:"6 / 1", maxHeight:240, objectFit:"cover", objectPosition:"center 58%" }} /><div style={{ display:"flex", justifyContent:"space-between", gap:10, padding:"10px 14px", color:T.fgS, fontSize:11.5 }}><span>{stageLabel}</span><span style={{ color:T.green, fontWeight:700 }}>Vision in progress</span></div></div>;
 
-// A module app always opens on its own module; the hub honours ?module= links
-// from the module apps and otherwise resumes where the record left off.
+// Every site, the hub included, opens on its own module (the hub is Strategic Vision).
 const LINKED_MODULE = requestedModule(KNOWN_MODULES);
 const START_MODULE = HOME_MODULE || LINKED_MODULE || "vision";
 
