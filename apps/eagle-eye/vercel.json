@@ -1,6 +1,7 @@
 {
   "framework": "vite",
-  "buildCommand": "vite build",
+  "installCommand": "cd ../.. && npm install",
+  "buildCommand": "cd ../.. && npm run build -w apps/eagle-eye",
   "outputDirectory": "dist",
   "headers": [
     {
