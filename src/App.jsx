@@ -41,8 +41,9 @@ const FontStyles = () => (
   .mfp-root.mfp-turbotax-flow{background:#eef2f7!important;color:#17233d;}
   .mfp-root.mfp-turbotax-flow .mfp-flow-header{min-height:82px!important;padding:0 42px!important;border-bottom:1px solid #e2e5ea!important;box-shadow:0 1px 16px rgba(14,28,57,.05);background:#fff!important;}
   .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(2){display:none;}
-  .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(1){min-width:280px;}
-  .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(3){gap:8px!important;flex:1;justify-content:center;}
+ .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(1){min-width:280px;flex-shrink:0;}
+ .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(3){gap:8px!important;flex:1;justify-content:safe center;scrollbar-width:thin;}
+ .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(3)>div{flex-shrink:0;}
   .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(3)>div{padding:10px 16px!important;border-radius:999px!important;}
   .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(3)>div:not([style*="rgb"]){background:transparent!important;}
   .mfp-root.mfp-turbotax-flow .mfp-flow-rail{width:290px!important;background:linear-gradient(180deg,#083d62 0%,#0b5577 48%,#083d62 100%)!important;border-right:1px solid #062f4b;color:#fff!important;}
@@ -7785,8 +7786,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
           </div>
         </div>
         <div style={{ width:1, height:30, background:T.border }} />
-          <div style={{ display:"flex", gap:8, alignItems:"center" }}>
-            <div onClick={()=>setModule("eagle-eye")} style={{ padding:"8px 12px", borderRadius:8, cursor:"pointer", background:isEagleEye?T.blueL:"transparent", color:isEagleEye?T.blue:T.fgM, fontWeight:700, fontSize:12 }}>Eagle Eye</div>
+          <div style={{ display:"flex", gap:8, alignItems:"center", minWidth:0, overflowX:"auto" }}>
           <div onClick={()=>setModule("eagle-eye")} style={{ ...profileTabStyle, background:isEagleEye?T.blueL:"transparent" }}>
             <IconShield />
             <div><div style={{ ...lblOff, color:isEagleEye?T.blue:T.fgM, fontWeight:isEagleEye?700:600 }}>Eagle Eye Intelligence{lockTag("eagle-eye")}</div><div style={{ fontSize:10.5, color:T.fgS, marginTop:2 }}>Farm signals & source watch</div></div>
