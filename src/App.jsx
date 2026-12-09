@@ -7771,6 +7771,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
   const legTabStyle = isLeg ? { ...tabBase, order:4, background:T.blueL, border:`1.5px solid ${T.blue}` } : { ...tabBase, order:4, background:"transparent" };
   const lblOn = { fontSize:14.5, fontWeight:700, color:T.navy, letterSpacing:"0.01em" };
   const lblOff = { ...lblOn, fontWeight:600, color:T.fgS };
+  const tabFor = (tabModule, style) => !HOME_MODULE || HOME_MODULE === tabModule ? style : { ...style, display:"none" };
 
   return (
     <div className="mfp-root mfp-turbotax-flow" style={{ display:"flex", flexDirection:"column", height:"100vh", overflow:"hidden", background:T.bgAlt }}>
@@ -7787,11 +7788,11 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
         </div>
         <div style={{ width:1, height:30, background:T.border }} />
           <div style={{ display:"flex", gap:8, alignItems:"center", minWidth:0, overflowX:"auto" }}>
-          <div onClick={()=>setModule("eagle-eye")} style={{ ...profileTabStyle, background:isEagleEye?T.blueL:"transparent" }}>
+          <div onClick={()=>setModule("eagle-eye")} style={tabFor("eagle-eye", { ...profileTabStyle, background:isEagleEye?T.blueL:"transparent" })}>
             <IconShield />
             <div><div style={{ ...lblOff, color:isEagleEye?T.blue:T.fgM, fontWeight:isEagleEye?700:600 }}>Eagle Eye Intelligence{lockTag("eagle-eye")}</div><div style={{ fontSize:10.5, color:T.fgS, marginTop:2 }}>Farm signals & source watch</div></div>
           </div>
-          <div onClick={()=>setModule("vision")} style={visTabStyle}>
+          <div onClick={()=>setModule("vision")} style={tabFor("vision", visTabStyle)}>
             <IconProfile />
             <div>
               <div style={isVis?lblOn:lblOff}>Strategic Vision</div>
@@ -7801,7 +7802,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
               </div>
             </div>
           </div>
-          <div onClick={()=>setModule("fa")} style={faTabStyle}>
+          <div onClick={()=>setModule("fa")} style={tabFor("fa", faTabStyle)}>
             <IconChart />
             <div>
               <div style={isFA?lblOn:lblOff}>Financial Analysis{lockTag("financial")}</div>
@@ -7811,7 +7812,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
               </div>
             </div>
           </div>
-          <div onClick={()=>setModule("legacy")} style={legTabStyle}>
+          <div onClick={()=>setModule("legacy")} style={tabFor("legacy", legTabStyle)}>
             <img src="/legacy-acres-logo.png" alt="Legacy Acres" style={{ width:34, height:28, objectFit:"contain", flexShrink:0 }} />
             <div>
               <div style={isLeg?lblOn:lblOff}>Legacy{lockTag("legacy")}</div>
@@ -7821,7 +7822,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
               </div>
             </div>
           </div>
-          <div title={rdUnlocked?"Start Revenue Diversification":"Complete Strategic Vision and Financial Analysis first"} onClick={()=>rdUnlocked&&setModule("rd")} style={{ ...rdTabStyle, opacity:rdUnlocked?1:0.5, cursor:rdUnlocked?"pointer":"not-allowed" }}>
+          <div title={rdUnlocked?"Start Revenue Diversification":"Complete Strategic Vision and Financial Analysis first"} onClick={()=>rdUnlocked&&setModule("rd")} style={tabFor("rd", { ...rdTabStyle, opacity:rdUnlocked?1:0.5, cursor:rdUnlocked?"pointer":"not-allowed" })}>
             <IconSprout />
             <div>
               <div style={isRD?lblOn:lblOff}>Revenue Diversification{lockTag("revenue")}</div>
@@ -7831,7 +7832,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
               </div>
             </div>
           </div>
-          <div onClick={()=>setModule("risk")} style={riskTabStyle}>
+          <div onClick={()=>setModule("risk")} style={tabFor("risk", riskTabStyle)}>
             <img src="/nationwide-logo.svg" alt="Nationwide" style={{ width:26, height:28, objectFit:"contain", flexShrink:0 }} />
             <div>
               <div style={isRisk?lblOn:lblOff}>Risk Ready{lockTag("risk")}</div>
