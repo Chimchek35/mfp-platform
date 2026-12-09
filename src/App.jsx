@@ -2,7 +2,7 @@ import { Children, Fragment, isValidElement, useState, useMemo, useRef, useEffec
 import { loadSavedWork, loadFarm, syncSavedWork, syncFarmContracts, resetFarmSyncCache } from "./backend.js";
 import { useSession } from "./auth-client.js";
 import AccountMenu from "./AccountMenu.jsx";
-import { profileContract, visionContract, financialContract, hasAccess } from "./shared/contracts.js";
+import { profileContract, visionContract, financialContract, hasAccess, owns, FREE_ACCESS, PRODUCTS } from "./shared/contracts.js";
 import EagleEye from "./EagleEye.jsx";
 import { HOME_MODULE, apiUrl, externalUrlFor, requestedModule } from "./site.js";
 import UnlockPanel from "./UnlockPanel.jsx";
@@ -7448,7 +7448,7 @@ export default function App() {
   // Modules deployed as their own app are opened at their address. Legacy only
   // leaves once it is unlocked, so the unlock panel can still be shown here.
   const setModule = (next) => {
-    const leaveFor = next === "legacy" && !hasAccess(entitlements, "legacy") && !HOME_MODULE ? null : externalUrlFor(next);
+    const leaveFor = next === "legacy" && !owns(entitlements, "legacy") && !HOME_MODULE ? null : externalUrlFor(next);
     if (leaveFor) { window.location.assign(leaveFor); return; }
     setModuleState(next);
   };
@@ -7573,7 +7573,9 @@ export default function App() {
   const isLocked = (product) => !hasAccess(entitlements, product);
   const moduleProduct = PRODUCT_OF_MODULE[module];
   const moduleLocked = !!moduleProduct && isLocked(moduleProduct);
-  const lockTag = (product) => isLocked(product) ? <span style={{ marginLeft:6, fontSize:9.5, fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase", color:T.amberT, background:T.amberL, borderRadius:4, padding:"1px 5px", verticalAlign:"middle" }}>Locked</span> : null;
+  const lockTag = (product) => FREE_ACCESS && PRODUCTS[product] && !owns(entitlements, product)
+    ? <span title="Free for a limited time" style={{ marginLeft:6, fontSize:9.5, fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase", color:T.dgreen, background:T.greenL, borderRadius:4, padding:"1px 5px", verticalAlign:"middle" }}>Free</span>
+    : isLocked(product) ? <span style={{ marginLeft:6, fontSize:9.5, fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase", color:T.amberT, background:T.amberL, borderRadius:4, padding:"1px 5px", verticalAlign:"middle" }}>Locked</span> : null;
 
   // Empty string means the stage can advance; otherwise it is the reason shown beside the Next button.
   const advanceBlock = useMemo(() => {

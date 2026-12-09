@@ -49,8 +49,16 @@ export function offersFor(product, entitlements = []) {
 export const formatPrice = (offer) =>
   `$${(offer.priceInCents / 100).toFixed(offer.priceInCents % 100 ? 2 : 0)}${offer.mode === "subscription" ? `/${offer.interval}` : ""}`;
 
-export const hasAccess = (entitlements, product) =>
+// Temporary free period: while this is true every module is open to everyone,
+// on the hub and every module site, and the server allows saving for all of them.
+// Set it to false to bring back paid unlocks; purchases already made are kept.
+export const FREE_ACCESS = true;
+
+export const owns = (entitlements, product) =>
   !!PRODUCTS[product] && (PRODUCTS[product].free || (entitlements || []).includes(product));
+
+export const hasAccess = (entitlements, product) =>
+  !!PRODUCTS[product] && (FREE_ACCESS || owns(entitlements, product));
 
 const clean = (value, max = 2000) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 const texts = (items, max = 40) => items.map((item) => clean(item.text)).filter(Boolean).slice(0, max);
