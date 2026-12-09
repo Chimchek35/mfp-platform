@@ -41,8 +41,9 @@ const FontStyles = () => (
   .mfp-root.mfp-turbotax-flow{background:#eef2f7!important;color:#17233d;}
   .mfp-root.mfp-turbotax-flow .mfp-flow-header{min-height:82px!important;padding:0 42px!important;border-bottom:1px solid #e2e5ea!important;box-shadow:0 1px 16px rgba(14,28,57,.05);background:#fff!important;}
   .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(2){display:none;}
-  .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(1){min-width:280px;}
-  .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(3){gap:8px!important;flex:1;justify-content:center;}
+ .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(1){min-width:280px;flex-shrink:0;}
+ .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(3){gap:8px!important;flex:1;justify-content:safe center;scrollbar-width:thin;}
+ .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(3)>div{flex-shrink:0;}
   .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(3)>div{padding:10px 16px!important;border-radius:999px!important;}
   .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(3)>div:not([style*="rgb"]){background:transparent!important;}
   .mfp-root.mfp-turbotax-flow .mfp-flow-rail{width:290px!important;background:linear-gradient(180deg,#083d62 0%,#0b5577 48%,#083d62 100%)!important;border-right:1px solid #062f4b;color:#fff!important;}
@@ -7770,6 +7771,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
   const legTabStyle = isLeg ? { ...tabBase, order:4, background:T.blueL, border:`1.5px solid ${T.blue}` } : { ...tabBase, order:4, background:"transparent" };
   const lblOn = { fontSize:14.5, fontWeight:700, color:T.navy, letterSpacing:"0.01em" };
   const lblOff = { ...lblOn, fontWeight:600, color:T.fgS };
+  const tabFor = (tabModule, style) => !HOME_MODULE || HOME_MODULE === tabModule ? style : { ...style, display:"none" };
 
   return (
     <div className="mfp-root mfp-turbotax-flow" style={{ display:"flex", flexDirection:"column", height:"100vh", overflow:"hidden", background:T.bgAlt }}>
@@ -7785,13 +7787,12 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
           </div>
         </div>
         <div style={{ width:1, height:30, background:T.border }} />
-          <div style={{ display:"flex", gap:8, alignItems:"center" }}>
-            <div onClick={()=>setModule("eagle-eye")} style={{ padding:"8px 12px", borderRadius:8, cursor:"pointer", background:isEagleEye?T.blueL:"transparent", color:isEagleEye?T.blue:T.fgM, fontWeight:700, fontSize:12 }}>Eagle Eye</div>
-          <div onClick={()=>setModule("eagle-eye")} style={{ ...profileTabStyle, background:isEagleEye?T.blueL:"transparent" }}>
+          <div style={{ display:"flex", gap:8, alignItems:"center", minWidth:0, overflowX:"auto" }}>
+          <div onClick={()=>setModule("eagle-eye")} style={tabFor("eagle-eye", { ...profileTabStyle, background:isEagleEye?T.blueL:"transparent" })}>
             <IconShield />
             <div><div style={{ ...lblOff, color:isEagleEye?T.blue:T.fgM, fontWeight:isEagleEye?700:600 }}>Eagle Eye Intelligence{lockTag("eagle-eye")}</div><div style={{ fontSize:10.5, color:T.fgS, marginTop:2 }}>Farm signals & source watch</div></div>
           </div>
-          <div onClick={()=>setModule("vision")} style={visTabStyle}>
+          <div onClick={()=>setModule("vision")} style={tabFor("vision", visTabStyle)}>
             <IconProfile />
             <div>
               <div style={isVis?lblOn:lblOff}>Strategic Vision</div>
@@ -7801,7 +7802,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
               </div>
             </div>
           </div>
-          <div onClick={()=>setModule("fa")} style={faTabStyle}>
+          <div onClick={()=>setModule("fa")} style={tabFor("fa", faTabStyle)}>
             <IconChart />
             <div>
               <div style={isFA?lblOn:lblOff}>Financial Analysis{lockTag("financial")}</div>
@@ -7811,7 +7812,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
               </div>
             </div>
           </div>
-          <div onClick={()=>setModule("legacy")} style={legTabStyle}>
+          <div onClick={()=>setModule("legacy")} style={tabFor("legacy", legTabStyle)}>
             <img src="/legacy-acres-logo.png" alt="Legacy Acres" style={{ width:34, height:28, objectFit:"contain", flexShrink:0 }} />
             <div>
               <div style={isLeg?lblOn:lblOff}>Legacy{lockTag("legacy")}</div>
@@ -7821,7 +7822,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
               </div>
             </div>
           </div>
-          <div title={rdUnlocked?"Start Revenue Diversification":"Complete Strategic Vision and Financial Analysis first"} onClick={()=>rdUnlocked&&setModule("rd")} style={{ ...rdTabStyle, opacity:rdUnlocked?1:0.5, cursor:rdUnlocked?"pointer":"not-allowed" }}>
+          <div title={rdUnlocked?"Start Revenue Diversification":"Complete Strategic Vision and Financial Analysis first"} onClick={()=>rdUnlocked&&setModule("rd")} style={tabFor("rd", { ...rdTabStyle, opacity:rdUnlocked?1:0.5, cursor:rdUnlocked?"pointer":"not-allowed" })}>
             <IconSprout />
             <div>
               <div style={isRD?lblOn:lblOff}>Revenue Diversification{lockTag("revenue")}</div>
@@ -7831,7 +7832,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
               </div>
             </div>
           </div>
-          <div onClick={()=>setModule("risk")} style={riskTabStyle}>
+          <div onClick={()=>setModule("risk")} style={tabFor("risk", riskTabStyle)}>
             <img src="/nationwide-logo.svg" alt="Nationwide" style={{ width:26, height:28, objectFit:"contain", flexShrink:0 }} />
             <div>
               <div style={isRisk?lblOn:lblOff}>Risk Ready{lockTag("risk")}</div>
