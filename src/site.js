@@ -22,7 +22,8 @@ const SITE_URLS = {
 };
 const LEGACY_EXTERNAL = !!clean(env.VITE_LEGACY_URL);
 
-const HOME_OF_SITE = { financial: "fa", revenue: "rd", risk: "risk", "eagle-eye": "eagle-eye" };
+// The hub (app.) is the Strategic Vision site; every other module lives on its own subdomain.
+const HOME_OF_SITE = { hub: "vision", financial: "fa", revenue: "rd", risk: "risk", "eagle-eye": "eagle-eye" };
 export const HOME_MODULE = HOME_OF_SITE[SITE] || null;
 
 export const SITE_TITLE = {
