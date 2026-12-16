@@ -2,7 +2,7 @@ import { Children, Fragment, isValidElement, useState, useMemo, useRef, useEffec
 import { loadSavedWork, loadFarm, syncSavedWork, syncFarmContracts, resetFarmSyncCache } from "./backend.js";
 import { useSession } from "./auth-client.js";
 import AccountMenu from "./AccountMenu.jsx";
-import { profileContract, visionContract, financialContract, hasAccess, owns, FREE_ACCESS, PRODUCTS } from "./shared/contracts.js";
+import { profileContract, visionContract, financialContract, teamContract, hasAccess, owns, FREE_ACCESS, PRODUCTS } from "./shared/contracts.js";
 import EagleEye from "./EagleEye.jsx";
 import { HOME_MODULE, apiUrl, externalUrlFor, requestedModule } from "./site.js";
 import UnlockPanel from "./UnlockPanel.jsx";
@@ -10,6 +10,8 @@ import SsoNotice from "./SsoNotice.jsx";
 import { statementInputs, statementReadiness, templateStatements, checkStatement, modelPayload, wordCount, MAX_STATEMENT_WORDS } from "./vision-statement.js";
 import FarmKnowledgeSearch from "./FarmKnowledgeSearch.jsx";
 import { RiskReadyModule, RiskReadyRail, resolvePlan, planProgress, STEPS as RISK_STEPS } from "./risk-ready";
+import { TeamStructureModule, TeamStructureRail } from "./team-structure/index.jsx";
+import { TS_DEFAULT, TS_STAGES, resolveTeam, trackScores } from "./team-structure/lib/model.js";
 import { MFP_BLOCKS, MFP_UNCOVERED_BLOCKS, isMFPProfile, validateProfile, importProfile, applyOverrides as applyProfileOverrides, computeBlockScores, exportProfile, noProfileSummary, coverageOf, to100, clamp5 } from "./mfp-profile.js";
 import { peerClassOf, peerKindOf, peerBand, peerBenchText, surveyShareText, surveyBlockMean, SURVEY } from "./peer-class.js";
 
@@ -3303,7 +3305,7 @@ function EfficiencyValueImpact({ sel, lev, ratios }) {
 // FARM PROFILE — a single 360° farm view that fills in as the farmer completes
 // onboarding and assessments, and feeds relevant fields back into FA, RD, and Risk
 // so nothing has to be entered twice.
-// ════════════��════════════════════════════════════════════════════════════════
+// ════════════��═════════════════════════════════════════════════���══════════════
 const ENT_KEYWORDS = { grain:["corn","soy","soybean","wheat","grain","oats"], dairy:["dairy","milk"], beef:["cattle","beef","cow-calf","cow calf"], hogs:["hog","hogs","swine","pork"], perennials:["perennial","orchard","vineyard","agroforestry"], produce:["produce","vegetable","vegetables","market garden"], other:["other","mixed enterprise"] };
 const matchEnterprisesFromText = (text) => {
   const t = (text||"").toLowerCase();
@@ -3359,7 +3361,7 @@ const AP_AREAS = [
   { n:1,  id:"vision",     label:"Strategic vision & planning",  cat:"fundamentals", score:2.7, weight:"standard",   module:null },
   { n:2,  id:"advantage",  label:"Competitive advantage",        cat:"fundamentals", score:3.2, weight:"standard",   module:null },
   { n:3,  id:"records",    label:"Records & data management",    cat:"fundamentals", score:3.0, weight:"standard",   module:null },
-  { n:4,  id:"workforce",  label:"Workforce planning",           cat:"fundamentals", score:1.3, weight:"standard",   module:null },
+  { n:4,  id:"workforce",  label:"Workforce planning",           cat:"fundamentals", score:1.3, weight:"standard",   module:"ts" },
   { n:5,  id:"finanalysis",label:"Financial analysis",           cat:"growth",       score:2.5, weight:"value",      module:"fa" },
   { n:6,  id:"market",     label:"Market analysis",              cat:"growth",       score:2.9, weight:"standard",   module:null },
   { n:7,  id:"incomediv",  label:"Income diversification",       cat:"growth",       score:2.2, weight:"value",      module:"rd" },
@@ -3894,7 +3896,7 @@ function AssessmentProfileView({ mfp, scored, coverage, onFields, onError, onExp
   </>);
 }
 
-function FarmProfilePage({ profile, setProfile, fa, rd, goFA, goRD, goRisk, goLegacy }) {
+function FarmProfilePage({ profile, setProfile, fa, rd, goFA, goRD, goRisk, goLegacy, goTeam }) {
   const set = (field) => (e) => setProfile(s => ({ ...s, [field]: e.target.value }));
   const [pri, setPri] = useState(0);
   const [view, setView] = useState("glance");
@@ -3932,7 +3934,7 @@ function FarmProfilePage({ profile, setProfile, fa, rd, goFA, goRD, goRisk, goLe
   const entHHI = enterpriseRevenueHHI(fa);
   const posIdx = byScore.findIndex(a => a.id === area.id);
   const ordinal = ["1st","2nd","3rd","4th","5th","6th","7th","8th","9th","10th","11th","12th"][posIdx];
-  const startModule = () => { if (area.module==="fa") goFA(1); else if (area.module==="rd") goRD(1); else if (area.module==="risk") goRisk(1); else if (area.module==="legacy") goLegacy(1); };
+  const startModule = () => { if (area.module==="fa") goFA(1); else if (area.module==="rd") goRD(1); else if (area.module==="risk") goRisk(1); else if (area.module==="legacy") goLegacy(1); else if (area.module==="ts" && goTeam) goTeam(1); };
 
   const findColor = FIND_COLOR;
 
@@ -7203,7 +7205,7 @@ const buildRecord = (s) => ({
   schema: MFP_SCHEMA,
   savedAt: new Date().toISOString(),
   module: s.module,
-  profile: s.profile, fa: s.fa, rd: s.rd, risk: s.risk, leg: s.leg, vis: s.vis,
+  profile: s.profile, fa: s.fa, rd: s.rd, risk: s.risk, leg: s.leg, vis: s.vis, ts: s.ts,
 });
 
 // ownerId ties this browser's copy to the account that wrote it, so the next
@@ -7268,7 +7270,7 @@ const mergeModule = (saved, defaults, total) => {
   merged.stage = clampStage(merged.stage, total);
   return merged;
 };
-const KNOWN_MODULES = ["profile", "vision", "eagle-eye", "fa", "rd", "legacy", "risk"];
+const KNOWN_MODULES = ["profile", "vision", "eagle-eye", "fa", "rd", "legacy", "risk", "ts"];
 const normalizeRecord = (rec) => {
   const r = rec && typeof rec === "object" ? rec : {};
   const legRole = r.leg?.role === "successor" ? "successor" : "senior";
@@ -7280,6 +7282,7 @@ const normalizeRecord = (rec) => {
     risk: mergeModule(r.risk, RISK_DEFAULT, RISK_STAGES.length),
     leg: mergeModule(r.leg, LEG_DEFAULT, (legRole === "successor" ? SUCC_STAGES : LEG_STAGES).length),
     vis: mergeModule(r.vis, VIS_DEFAULT, VIS_STAGES.length),
+    ts: mergeModule(r.ts, TS_DEFAULT, TS_STAGES.length),
     module: KNOWN_MODULES.includes(r.module) ? r.module : undefined,
   };
 };
@@ -7289,7 +7292,7 @@ const validateRecord = (p) => {
   if (!p || typeof p !== "object") return "That file is not a readable farm record.";
   if (typeof p.schema !== "number") return "That file is missing its version marker, so it is probably not an MFP record.";
   if (p.schema > MFP_SCHEMA) return "That record was saved by a newer version of MFP than this one. Update first, then import.";
-  const known = ["profile","fa","rd","risk","leg","vis"];
+  const known = ["profile","fa","rd","risk","leg","vis","ts"];
   if (!known.some(k => p[k] && typeof p[k] === "object")) return "That record has no module data in it.";
   return null;
 };
@@ -7565,6 +7568,7 @@ export default function App() {
   const [fa, setFA] = useState({ stage:1, accounting:{}, enterprises:[], goals:{}, wholeFarm:{}, ratioVals:{}, s3vals:{ ...GENERIC_FARM_FINANCIALS }, s4bench:{}, s5:{}, actionChecked:{} });
   const [rd, setRD] = useState({ stage:1, data:{} });
   const [risk, setRisk] = useState({ stage:1, answers:{} });
+  const [ts, setTs] = useState(TS_DEFAULT);
   const [leg, setLeg] = useState({ stage:1, data:{}, succ:{}, role:"senior" });
   const [vis, setVisState] = useState({ stage:1, items:[], rules:[], holders:{}, published:{}, approved:{} });
   const setVis = (patch) => setVisState(s => ({ ...s, ...(typeof patch === "function" ? patch(s) : patch) }));
@@ -7631,7 +7635,7 @@ export default function App() {
     // browser's copy is never stamped with the wrong owner.
     if (!restored || sessionPending || (accountId && accountReadyFor !== accountId)) return;
     const t = setTimeout(async () => {
-      const record = { module, profile, fa, rd, risk, leg, vis };
+      const record = { module, profile, fa, rd, risk, leg, vis, ts };
       if (storageOk) {
         const r = saveRecord(record, accountId);
         if (r.ok) setSavedAt(new Date().toISOString());
@@ -7640,6 +7644,7 @@ export default function App() {
       const outputs = {
         vision: visionContract(vis, { totalStages: VIS_STAGES.length, verdictOf: visVerdictOf }),
         financial: financialContract(fa, { totalStages: FA_STAGES.length }),
+        team: (() => { const team = resolveTeam(ts, profile); return teamContract(team, { totalStages: TS_STAGES.length, tracks: trackScores(team) }); })(),
       };
       const unlockedOutputs = Object.fromEntries(Object.entries(outputs).filter(([product]) => hasAccess(entitlements, product)));
       setSyncState("saving");
@@ -7650,7 +7655,7 @@ export default function App() {
       setSyncState(recordOk && contractsOk ? "saved" : "error");
     }, 800);
     return () => clearTimeout(t);
-  }, [restored, storageOk, sessionPending, accountId, accountReadyFor, entitlements, module, profile, fa, rd, risk, leg, vis]);
+  }, [restored, storageOk, sessionPending, accountId, accountReadyFor, entitlements, module, profile, fa, rd, risk, leg, vis, ts]);
 
   const applyRecord = (raw) => {
     const rec = normalizeRecord(raw);
@@ -7658,6 +7663,7 @@ export default function App() {
     setFA(rec.fa);
     setRD(rec.rd);
     setRisk(rec.risk);
+    setTs(rec.ts);
     setLeg(rec.leg);
     setVisState(rec.vis ? { ...rec.vis, stage:Math.min(rec.vis.stage || 1, VIS_STAGES.length) } : rec.vis);
     if (rec.module && !HOME_MODULE && !LINKED_MODULE && !externalUrlFor(rec.module)) setModuleState(rec.module);
@@ -7672,25 +7678,30 @@ export default function App() {
   const setSucc = (patch) => setLeg(s => ({ ...s, succ:{ ...(s.succ||{}), ...patch } }));
   const setLegRole = (r) => setLeg(s => ({ ...s, role:r, stage:1 }));
   // Risk Ready keeps its own step state inside `risk.plan`; the shell only needs its progress.
-  const riskProg = useMemo(() => planProgress(resolvePlan(risk, profile, fa)), [risk, profile, fa]);
+  const teamForRisk = useMemo(() => { const team = resolveTeam(ts, profile); return teamContract(team, { totalStages: TS_STAGES.length, tracks: trackScores(team) }); }, [ts, profile]);
+  const riskProg = useMemo(() => planProgress(resolvePlan(risk, profile, fa, teamForRisk)), [risk, profile, fa, teamForRisk]);
 
   const setRData = (fn) => setRD(s => ({ ...s, data: fn(s.data||{}) }));
   const goFA = (n) => { setModule("fa"); setFA(s => ({ ...s, stage:n })); };
   const goRD = (n) => { setModule("rd"); setRD(s => ({ ...s, stage:n })); };
   const goRisk = (n) => { setModule("risk"); setRisk(s => ({ ...s, stage:n })); };
   const goLegacy = (n) => { setModule("legacy"); setLeg(s => ({ ...s, stage:n })); };
+  const goTeam = (n) => { setModule("ts"); setTs(s => ({ ...s, stage:n })); };
   const goVision = (n) => { setModule("vision"); setVisState(s => ({ ...s, stage:n })); };
   const setLegData = (patch) => setLeg(s => ({ ...s, data:{ ...(s.data||{}), ...patch } }));
 
-  const isFA = module === "fa", isRD = module === "rd", isRisk = module === "risk", isProfile = module === "profile", isLeg = module === "legacy", isVis = module === "vision", isEagleEye = module === "eagle-eye";
+  const isFA = module === "fa", isRD = module === "rd", isRisk = module === "risk", isProfile = module === "profile", isLeg = module === "legacy", isVis = module === "vision", isEagleEye = module === "eagle-eye", isTs = module === "ts";
+  const tsTotal = TS_STAGES.length;
   const faTotal = FA_STAGES.length, rdTotal = RD_STAGES.length, riskTotal = RISK_STAGES.length;
   const visTotal = VIS_STAGES.length;
   const legRole = leg.role || "senior";
   const legStageDefs = legRole === "successor" ? SUCC_STAGES : LEG_STAGES;
   const legTotal = legStageDefs.length;
-  const stage = isFA ? fa.stage : isRD ? rd.stage : isLeg ? leg.stage : isVis ? vis.stage : riskProg.step + 1;
-  const total = isFA ? faTotal : isRD ? rdTotal : isLeg ? legTotal : isVis ? visTotal : riskTotal;
-  const stageDefs = isFA ? FA_STAGES : isRD ? RD_STAGES : isLeg ? legStageDefs : isVis ? VIS_STAGES : RISK_STAGES;
+  const tsStage = Math.min(Math.max(1, ts.stage || 1), tsTotal);
+  const tsPct = Math.round(tsStage / tsTotal * 100);
+  const stage = isTs ? tsStage : isFA ? fa.stage : isRD ? rd.stage : isLeg ? leg.stage : isVis ? vis.stage : riskProg.step + 1;
+  const total = isTs ? tsTotal : isFA ? faTotal : isRD ? rdTotal : isLeg ? legTotal : isVis ? visTotal : riskTotal;
+  const stageDefs = isTs ? TS_STAGES : isFA ? FA_STAGES : isRD ? RD_STAGES : isLeg ? legStageDefs : isVis ? VIS_STAGES : RISK_STAGES;
   const faPct = Math.round(Math.min(fa.stage,faTotal)/faTotal*100);
   const rdPct = Math.round(Math.min(rd.stage,rdTotal)/rdTotal*100);
   const riskPct = riskProg.pct;
@@ -7698,9 +7709,9 @@ export default function App() {
   const profilePct = Math.round((PROFILE_FIELDS.filter(f=>(profile[f]||"").trim()).length / PROFILE_FIELDS.length) * 100);
   const legPct = Math.round(Math.min(leg.stage,legTotal)/legTotal*100);
   const visPct = Math.round(Math.min(vis.stage,visTotal)/visTotal*100);
-  const pct = isFA ? faPct : isRD ? rdPct : isLeg ? legPct : isVis ? visPct : riskPct;
+  const pct = isTs ? tsPct : isFA ? faPct : isRD ? rdPct : isLeg ? legPct : isVis ? visPct : riskPct;
   const rdUnlocked = vis.stage >= visTotal && fa.stage >= faTotal;
-  const PRODUCT_OF_MODULE = { fa:"financial", rd:"revenue", risk:"risk", legacy:"legacy", "eagle-eye":"eagle-eye" };
+  const PRODUCT_OF_MODULE = { fa:"financial", rd:"revenue", risk:"risk", legacy:"legacy", "eagle-eye":"eagle-eye", ts:"team" };
   const isLocked = (product) => !hasAccess(entitlements, product);
   const moduleProduct = PRODUCT_OF_MODULE[module];
   const moduleLocked = !!moduleProduct && isLocked(moduleProduct);
@@ -7722,7 +7733,8 @@ export default function App() {
   const faTier = faTierOf(fa);
   const faSumEnt = [...new Set(fa.enterprises)].map(e=>ENT[e]&&ENT[e].label).filter(Boolean).join(", ") || "No enterprise selected";
 
-  const chips = isFA ? fa.enterprises.map(e => ({ label: ENT[e]?ENT[e].label:e }))
+  const chips = isTs ? (() => { const t = trackScores(resolveTeam(ts, profile)); return [{ label:`Structure ${t.structure} / 5` }, { label:`Workforce ${t.workforce} / 5` }]; })()
+    : isFA ? fa.enterprises.map(e => ({ label: ENT[e]?ENT[e].label:e }))
     : isRD ? (rd.data.selectedOpps||[]).slice(0,3).map(id => { const o=OPPS.find(x=>x.id===id); return { label:o?o.label:id }; })
     : isVis ? [{ label: visStats(vis).tested > 0 ? `${visStats(vis).real} ${visStats(vis).real===1?"advantage":"advantages"} · ${visStats(vis).tableStakes} ${visStats(vis).tableStakes===1?"competency":"competencies"}` : `${visStats(vis).total} claims` }]
     : isLeg ? (legRole === "successor"
@@ -7733,7 +7745,7 @@ export default function App() {
     : [{ label:`${riskProg.done} of ${riskProg.total} steps done` }];
 
   let backLabel = "← Back"; let backDisabled = (isRisk && risk.stage===1) || (isLeg && leg.stage===1) || (isVis && vis.stage===1);
-  const onBack = () => { if (isVis) { if (vis.stage>1) goVision(vis.stage-1); else setModule("profile"); } else if (isFA) { if (fa.stage>1) goFA(fa.stage-1); else goVision(visTotal); } else if (isRD) { if (rd.stage>1) goRD(rd.stage-1); else goFA(FA_STAGES.length); } else if (isLeg) { if (leg.stage>1) goLegacy(leg.stage-1); else goRD(rdTotal); } else if (isRisk) { if (risk.stage>1) goRisk(risk.stage-1); else goLegacy(legTotal); } };
+  const onBack = () => { if (isTs) { if (tsStage>1) goTeam(tsStage-1); else setModule("profile"); return; } if (isVis) { if (vis.stage>1) goVision(vis.stage-1); else setModule("profile"); } else if (isFA) { if (fa.stage>1) goFA(fa.stage-1); else goVision(visTotal); } else if (isRD) { if (rd.stage>1) goRD(rd.stage-1); else goFA(FA_STAGES.length); } else if (isLeg) { if (leg.stage>1) goLegacy(leg.stage-1); else goRD(rdTotal); } else if (isRisk) { if (risk.stage>1) goRisk(risk.stage-1); else goLegacy(legTotal); } };
   if (isVis && vis.stage===1) backLabel = "← Start";
   if (isFA && fa.stage===1) backLabel = "← Strategic Vision";
   if (isRD && rd.stage===1) backLabel = "← Financial Analysis";
@@ -7743,6 +7755,7 @@ export default function App() {
   let nextLabel = "Continue →";
   const onNext = () => {
     if (!canAdvance) return;
+    if (isTs) { if (tsStage<tsTotal) goTeam(tsStage+1); else setModule("profile"); return; }
     if (isVis) { if (vis.stage<visTotal) goVision(vis.stage+1); else goFA(1); }
     else if (isFA) { if (fa.stage<faTotal) goFA(fa.stage+1); else goRD(1); }
 else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
@@ -7754,6 +7767,9 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
   if (isRD && rd.stage===rdTotal) nextLabel = "Legacy →";
   if (isLeg && leg.stage===legTotal) nextLabel = "Risk Ready →";
   if (isRisk && risk.stage===riskTotal) nextLabel = "Start over ↺";
+  if (isTs && tsStage===1) backLabel = "← Farm Profile";
+  if (isTs && tsStage===1) nextLabel = "Start →";
+  if (isTs && tsStage===tsTotal) nextLabel = "Farm Profile →";
 
   function FADocuments({ fa, setFA }) {
     const docs = fa.documents || [];
@@ -7835,7 +7851,22 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
     <RD4 rd={rd} setRData={setRData} fa={fa} />, <RD5 rd={rd} setRData={setRData} />, <RDPolicyEnablers rd={rd} setRData={setRData} />,
     <RD6 rd={rd} setRData={setRData} profile={profile} />, <RD7 rd={rd} setRData={setRData} fa={fa} />, <RD8 rd={rd} fa={fa} />,
   ];
-  const riskBody = <RiskReadyModule risk={risk} setRisk={setRisk} profile={profile} fa={fa} />;
+  const riskBody = <RiskReadyModule risk={risk} setRisk={setRisk} profile={profile} fa={fa} team={teamForRisk} />;
+  const tsBody = isTs ? (() => {
+    const R = faRatiosOf(fa, rd.data);
+    const band = R.laborEfficiency === null ? null : peerBand(R.laborEfficiency, "laborEfficiency", R.peerClass);
+    const labor = R.hasData && R.laborEfficiency !== null ? {
+      value: R.laborEfficiency,
+      basis: laborTargetFor(fa).basis,
+      peerText: peerBenchText("laborEfficiency", R.peerClass, (x) => `${Number(x).toFixed(1)}%`),
+      classLabel: R.peerClass?.label || (R.peerClass?.known ? R.peerClass.key : "row-crop, mid-size, mixed tenure (stand-in)"),
+      better: band?.better ?? null,
+    } : null;
+    return <TeamStructureModule ts={ts} setTs={setTs} profile={profile}
+      vision={visionContract(vis, { totalStages: VIS_STAGES.length, verdictOf: visVerdictOf })}
+      financial={financialContract(fa, { totalStages: FA_STAGES.length })}
+      labor={labor} ui={{ T, cardStyle, cardLblStyle, btnStyle, inputStyle, Flag, Head }} />;
+  })() : null;
   const legCompareActive = isLeg && legRole === "compare";
   const LEG_BODY = [
   <LEG0 leg={leg} setLegData={setLegData} />,
@@ -7866,9 +7897,11 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
     <VIS8 vis={vis} setVis={setVis} profile={profile} setProfile={setProfile} goProfile={()=>setModule("eagle-eye")} />,
     <VIS_ROLLOUT vis={vis} setVis={setVis} goLegacy={()=>{ setModule("legacy"); setLeg(s=>({...s, role:"compare"})); }} />,
   ];
-  const body = isFA ? FA_BODY[stage-1] : isRD ? (rdUnlocked ? RD_BODY[stage-1] : <div style={cardStyle({ borderTop:`4px solid ${T.blue}` })}><div style={cardLblStyle()}>Complete the foundation modules first</div><p style={{ color:T.fgM, lineHeight:1.6, marginTop:0 }}>Revenue Diversification uses your Strategic Vision and Financial Analysis results. Complete both modules before starting this flow so multiple farm types, revenue tier, financial health, and SWOT signals are grounded in your farm&apos;s work.</p><div style={{ display:"flex", gap:10, flexWrap:"wrap" }}><button type="button" onClick={()=>setModule("vision")} style={btnStyle("outline")}>Go to Strategic Vision</button><button type="button" onClick={()=>setModule("fa")} style={btnStyle("primary")}>Go to Financial Analysis</button></div></div>) : isLeg ? <div>{legBodyForRole}</div> : isVis ? VIS_BODY[stage-1] : riskBody;
-  const moduleName = isVis ? "Strategic Vision" : isFA ? "Financial Analysis" : isLeg ? "Legacy" : isRD ? "Revenue Diversification" : "Risk Ready";
-  const moduleSupport = isVis
+  const body = isTs ? tsBody : isFA ? FA_BODY[stage-1] : isRD ? (rdUnlocked ? RD_BODY[stage-1] : <div style={cardStyle({ borderTop:`4px solid ${T.blue}` })}><div style={cardLblStyle()}>Complete the foundation modules first</div><p style={{ color:T.fgM, lineHeight:1.6, marginTop:0 }}>Revenue Diversification uses your Strategic Vision and Financial Analysis results. Complete both modules before starting this flow so multiple farm types, revenue tier, financial health, and SWOT signals are grounded in your farm&apos;s work.</p><div style={{ display:"flex", gap:10, flexWrap:"wrap" }}><button type="button" onClick={()=>setModule("vision")} style={btnStyle("outline")}>Go to Strategic Vision</button><button type="button" onClick={()=>setModule("fa")} style={btnStyle("primary")}>Go to Financial Analysis</button></div></div>) : isLeg ? <div>{legBodyForRole}</div> : isVis ? VIS_BODY[stage-1] : riskBody;
+  const moduleName = isTs ? "Team and Structure" : isVis ? "Strategic Vision" : isFA ? "Financial Analysis" : isLeg ? "Legacy" : isRD ? "Revenue Diversification" : "Risk Ready";
+  const moduleSupport = isTs
+    ? "Who is here, who decides what, and who does the work in three years. Plain words, your people, and amounts you agree on."
+    : isVis
     ? "Start with what you want this farm to make possible. We will work from your reality, not a textbook answer."
     : isFA
       ? (stage <= 3 ? "First we build the intake together, one question at a time. Your answers determine what the numbers can and cannot tell us." : stage <= 5 ? "Use your records to build an ongoing view of cash flow, accrual adjustments, budgets, and actuals." : "Use the scorecard to compare performance and understand which ratios deserve attention.")
@@ -7975,10 +8008,19 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
               </div>
             </div>
           </div>
+          <div onClick={()=>setModule("ts")} style={tabFor("ts", isTs ? { ...tabBase, order:6, background:T.blueL, border:`1.5px solid ${T.blue}` } : { ...tabBase, order:6, background:"transparent" })}>
+            <div>
+              <div style={isTs?lblOn:lblOff}>Team and Structure{lockTag("team")}</div>
+              <div style={{ display:"flex", alignItems:"center", gap:7, marginTop:3 }}>
+                <div style={{ width:62, height:4, background:T.border, borderRadius:2, overflow:"hidden" }}><div style={{ height:"100%", width:`${tsPct}%`, background:T.green, borderRadius:2 }} /></div>
+                <span style={{ fontSize:11, color:T.fgS, whiteSpace:"nowrap" }}>{tsPct}%</span>
+              </div>
+            </div>
+          </div>
         </div>
         <div style={{ marginLeft:"auto", flexShrink:0 }}>
           <DataControls
-            state={{ module, profile, fa, rd, risk, leg, vis }}
+            state={{ module, profile, fa, rd, risk, leg, vis, ts }}
             savedAt={savedAt}
             storageOk={storageOk}
             signedIn={!!accountId}
@@ -8028,7 +8070,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
               </div>
               <div style={{ height:3, background:T.div, flexShrink:0 }}><div style={{ height:"100%", width:`${profilePct}%`, background:T.green, transition:"width .4s" }} /></div>
 <div style={{ flex:1, padding:"46px 58px", maxWidth:"none", width:"100%", margin:0, boxSizing:"border-box" }}>
-                <div key="profile" className="mfp-body-anim"><FarmProfilePage profile={profile} setProfile={setProfile} fa={fa} rd={rd} goFA={goFA} goRD={goRD} goRisk={goRisk} goLegacy={goLegacy} /></div>
+                <div key="profile" className="mfp-body-anim"><FarmProfilePage profile={profile} setProfile={setProfile} fa={fa} rd={rd} goFA={goFA} goRD={goRD} goRisk={goRisk} goLegacy={goLegacy} goTeam={goTeam} /></div>
                 <div style={{ display:"flex", justifyContent:"flex-end", alignItems:"center", paddingTop:22, borderTop:`1px solid ${T.border}`, marginTop:26 }}>
                   <button onClick={()=>goVision(1)} style={btnStyle("primary")}>Continue to Strategic Vision →</button>
                 </div>
@@ -8053,7 +8095,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
               {[{ label:"Financial profile", sub:"Accounting, enterprises & goals", start:1, end:2 }, { label:"Document upload", sub:"Source records for review", start:3, end:3 }, { label:"Budget & working capital", sub:"Cash flow and accrual planning", start:4, end:4 }, { label:"Peer benchmarking & ratio scorecard", sub:"Performance context", start:5, end:6 }].map((item,i) => { const active=stage>=item.start&&stage<=item.end; const done=stage>item.end; return <div key={item.label} onClick={()=>goFA(item.start)} style={{ display:"flex", alignItems:"flex-start", gap:11, padding:"13px 16px", cursor:"pointer", background:active?"rgba(123,191,50,0.14)":"transparent", borderLeft:active?`3px solid ${T.green}`:"3px solid transparent" }}><div style={{ width:23, height:23, borderRadius:"50%", flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", fontSize:11, fontWeight:700, background:done?T.green:active?T.blue:"rgba(255,255,255,0.12)", color:done||active?"#fff":"rgba(255,255,255,0.58)" }}>{done?<IconCheckSm size={11}/>:i+1}</div><div><div style={{ fontSize:12.5, fontWeight:active?700:600, color:active?"#fff":done?T.green:"rgba(255,255,255,0.72)", lineHeight:1.35 }}>{item.label}</div><div style={{ fontSize:10.5, color:"rgba(255,255,255,0.45)", lineHeight:1.35, marginTop:3 }}>{item.sub}</div></div></div>; })}
             </> : isVis ? <>
               {VIS_STEPS.map(s => ({ label:s.label, sub:s.sub, start:s.from, end:s.to })).map((item,i) => { const active=stage>=item.start&&stage<=item.end; const done=stage>item.end; return <div key={item.label} onClick={()=>goVision(item.start)} style={{ display:"flex", alignItems:"flex-start", gap:11, padding:"13px 16px", cursor:"pointer", background:active?"rgba(123,191,50,0.14)":"transparent", borderLeft:active?`3px solid ${T.green}`:"3px solid transparent" }}><div style={{ width:23, height:23, borderRadius:"50%", flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", fontSize:11, fontWeight:700, background:done?T.green:active?T.blue:"rgba(255,255,255,0.12)", color:done||active?"#fff":"rgba(255,255,255,0.58)" }}>{done?<IconCheckSm size={11}/>:i+1}</div><div><div style={{ fontSize:12.5, fontWeight:active?700:600, color:active?"#fff":done?T.green:"rgba(255,255,255,0.72)", lineHeight:1.35 }}>{item.label}</div><div style={{ fontSize:10.5, color:"rgba(255,255,255,0.45)", lineHeight:1.35, marginTop:3 }}>{item.sub}</div></div></div>; })}
-            </> : isRisk ? <RiskReadyRail risk={risk} setRisk={setRisk} profile={profile} fa={fa} /> : stageDefs.map(s => {
+            </> : isTs ? <TeamStructureRail ts={ts} setTs={setTs} ui={{ T }} /> : isRisk ? <RiskReadyRail risk={risk} setRisk={setRisk} profile={profile} fa={fa} team={teamForRisk} /> : stageDefs.map(s => {
               const active = s.n===stage, done = s.n<stage;
               return <div key={s.n} onClick={()=>{ if (s.n<=stage) { isVis?goVision(s.n):isLeg?goLegacy(s.n):isRD?goRD(s.n):goRisk(s.n); } }} style={{ display:"flex", alignItems:"flex-start", gap:11, padding:"10px 16px", cursor:s.n<=stage?"pointer":"default", background:active?"rgba(123,191,50,0.12)":"transparent", borderLeft:active?`3px solid ${T.green}`:"3px solid transparent" }}><div style={{ width:21, height:21, borderRadius:"50%", flexShrink:0, marginTop:1, display:"flex", alignItems:"center", justifyContent:"center", fontSize:11, fontWeight:700, background:done?T.green:active?T.blue:"rgba(255,255,255,0.12)", color:done||active?"#fff":"rgba(255,255,255,0.5)" }}>{done?<IconCheckSm size={11}/>:s.n}</div><div style={{ fontSize:12.5, fontWeight:active?600:400, color:done?T.green:active?"#fff":"rgba(255,255,255,0.65)", lineHeight:1.4 }}>{s.label}</div></div>;
             })}
@@ -8074,7 +8116,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
         {/* Main */}
         <div className="mfp-flow-main" style={{ flex:1, overflowY:"auto", display:"flex", flexDirection:"column" }}>
           <div style={{ background:"#fff", borderBottom:`1px solid ${T.border}`, padding:"0 28px", height:50, display:isVis?"none":"flex", alignItems:"center", justifyContent:"space-between", flexShrink:0 }}>
-            <div style={{ fontSize:14, fontWeight:700, letterSpacing:"0.04em", color:T.navy }}>{!isVis && <>{isFA?"Financial Analysis":isRD?"Revenue Diversification":isRisk?"Risk Ready":"Maximum Farm Potential"} <span style={{ color:T.fgS, fontWeight:500 }}>· Stage {stage} of {total}</span><span style={{ color:T.fgS, fontWeight:500 }}> / {stageDefs[stage-1]?.label}</span></>}</div>
+            <div style={{ fontSize:14, fontWeight:700, letterSpacing:"0.04em", color:T.navy }}>{!isVis && <>{isFA?"Financial Analysis":isRD?"Revenue Diversification":isRisk?"Risk Ready":isTs?"Team and Structure":"Maximum Farm Potential"} <span style={{ color:T.fgS, fontWeight:500 }}>· Stage {stage} of {total}</span><span style={{ color:T.fgS, fontWeight:500 }}> / {stageDefs[stage-1]?.label}</span></>}</div>
             <div style={{ display:"flex", gap:6 }}>{chips.map((c,i) => (<span key={i} style={{ fontSize:11, fontWeight:600, padding:"3px 10px", borderRadius:999, background:T.greenL, color:"#2F6E28", whiteSpace:"nowrap" }}>{c.label}</span>))}</div>
           </div>
           <div style={{ height:3, background:T.div, flexShrink:0 }}><div style={{ height:"100%", width:`${pct}%`, background:T.green, transition:"width .4s" }} /></div>

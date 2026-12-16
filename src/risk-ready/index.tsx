@@ -3,7 +3,7 @@ import './frr.css'
 
 import { useCallback, useMemo } from 'react'
 import { StoreProvider, hydratePlan } from './lib/store'
-import { seedPlanFromMfp, type MfpFinancialLike, type MfpProfileLike } from './lib/prefill'
+import { seedPlanFromMfp, type MfpFinancialLike, type MfpProfileLike, type MfpTeamLike } from './lib/prefill'
 import { planProgress } from './lib/progress'
 import { STEPS } from './lib/steps'
 import type { FarmState } from './lib/types'
@@ -27,18 +27,19 @@ interface ModuleProps {
   setRisk: SetRisk
   profile?: MfpProfileLike | null
   fa?: MfpFinancialLike | null
+  team?: MfpTeamLike | null
 }
 
 /** Resolves the plan the module should render: the saved plan, or a seed from the farm profile. */
-export function resolvePlan(risk: RiskRecord, profile?: MfpProfileLike | null, fa?: MfpFinancialLike | null): FarmState {
-  return risk?.plan ? hydratePlan(risk.plan) : seedPlanFromMfp(profile, fa)
+export function resolvePlan(risk: RiskRecord, profile?: MfpProfileLike | null, fa?: MfpFinancialLike | null, team?: MfpTeamLike | null): FarmState {
+  return risk?.plan ? hydratePlan(risk.plan) : seedPlanFromMfp(profile, fa, team)
 }
 
-function useRiskStore({ risk, setRisk, profile, fa }: ModuleProps) {
-  const plan = useMemo(() => resolvePlan(risk, profile, fa), [risk, profile, fa])
+function useRiskStore({ risk, setRisk, profile, fa, team }: ModuleProps) {
+  const plan = useMemo(() => resolvePlan(risk, profile, fa, team), [risk, profile, fa, team])
   const onChange = useCallback(
-    (fn: (s: FarmState) => FarmState) => setRisk((r) => ({ ...r, plan: fn(resolvePlan(r, profile, fa)) })),
-    [setRisk, profile, fa],
+    (fn: (s: FarmState) => FarmState) => setRisk((r) => ({ ...r, plan: fn(resolvePlan(r, profile, fa, team)) })),
+    [setRisk, profile, fa, team],
   )
   return { plan, onChange }
 }

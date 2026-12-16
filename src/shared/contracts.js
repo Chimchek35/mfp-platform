@@ -6,7 +6,7 @@
 
 export const CONTRACT_VERSION = 1;
 
-export const MODULES = ["vision", "financial", "revenue", "risk", "legacy", "eagle-eye"];
+export const MODULES = ["vision", "financial", "revenue", "risk", "legacy", "eagle-eye", "team"];
 
 // Strategic Vision is free. Everything else is a purchase, and some purchases
 // require others first (Revenue Diversification builds on Financial Analysis).
@@ -17,6 +17,7 @@ export const PRODUCTS = {
   "eagle-eye": { label: "Eagle Eye Intelligence", free: false, requires: [], subscription: true },
   risk: { label: "Risk Ready", free: false, requires: [] },
   legacy: { label: "Legacy Acres", free: false, requires: [] },
+  team: { label: "Team and Structure", free: false, requires: [] },
 };
 
 export const PAID_PRODUCTS = Object.keys(PRODUCTS).filter((key) => !PRODUCTS[key].free);
@@ -36,6 +37,8 @@ export const OFFERS = {
     description: "A written risk plan covering weather, markets, people and the unexpected." },
   legacy: { label: "Legacy Acres", grants: ["legacy"], priceInCents: 9900, mode: "payment",
     description: "Transition planning for senior and successor generations, side by side." },
+  team: { label: "Team and Structure", grants: ["team"], priceInCents: 9900, mode: "payment",
+    description: "Who is here, who decides what, and who does the work in three years." },
 };
 
 // The offers worth showing for a locked product, given what the user already owns.
@@ -130,5 +133,44 @@ export function financialContract(fa = {}, { totalStages }) {
       stage: Number(fa.stage) || 1,
     },
     completed: !!totalStages && Number(fa.stage) >= totalStages,
+  };
+}
+
+// Team and Structure. `ts` is the resolved module state (roster already seeded);
+// `tracks` carries the two completion flags the module computes. Flat fields only,
+// so Adoption and Efficiency and Legacy Acres can read them without module code.
+const text = clean;
+export function teamContract(ts = {}, { totalStages, tracks = {} } = {}) {
+  const people = (Array.isArray(ts.people) ? ts.people : []).slice(0, 60).filter((p) => text(p?.name, 80));
+  const coverage = ts.coverage || {};
+  const fill = ts.fill || {};
+  const roleOf = (p) => text(p.role, 120) || text(p.name, 80);
+  const atRisk = (p) => {
+    const c = coverage[p.id] || {};
+    if (typeof c.atRisk === "boolean") return c.atRisk;
+    const left = num(p.yearsLeft);
+    return left !== null && left <= 3;
+  };
+  const meetings = ts.meetings || {};
+  const thresholds = ts.thresholds || {};
+  const role = num(thresholds.roleLimit), owners = num(thresholds.ownersThreshold);
+  const fillPaths = ["develop", "hire", "contract", "redesign"];
+  return {
+    data: {
+      roster: people.map((p) => ({ name: text(p.name, 80), role: text(p.role, 120), kind: text(p.kind, 20), yearsRemaining: num(p.yearsLeft) })),
+      roleLimit: role,
+      managerLimit: owners,
+      ownersThreshold: owners,
+      thresholdSource: text(thresholds.source, 20) || null,
+      meetings: { weekly: text(meetings.weekly, 20) || null, numbers: text(meetings.numbers, 20) || null, annual: text(meetings.annual, 20) || null, annualDate: text(meetings.annualDate, 20) || null },
+      atRiskRoles: people.filter(atRisk).map((p) => ({ role: roleOf(p), name: text(p.name, 80), fillPath: fillPaths.includes(fill[p.id]?.path) ? fill[p.id].path : null })),
+      automationCandidates: people.filter((p) => atRisk(p) && fill[p.id]?.path === "redesign").map(roleOf),
+      singlePersonRoles: people.filter((p) => coverage[p.id]?.single).map((p) => ({ role: roleOf(p), name: text(p.name, 80) })),
+      successors: people.filter((p) => p.successor).map((p) => text(p.name, 80)),
+      structureComplete: !!tracks.structureComplete,
+      workforceComplete: !!tracks.workforceComplete,
+      stage: Number(ts.stage) || 1,
+    },
+    completed: !!totalStages && Number(ts.stage) >= totalStages,
   };
 }
