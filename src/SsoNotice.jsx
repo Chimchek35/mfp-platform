@@ -8,12 +8,17 @@ const MESSAGES = {
   },
   signin: {
     title: "Sign in to connect your Idealyst account",
-    body: "An MFP account already uses your email address but it hasn't been verified, so we couldn't link it automatically. Sign in here with that account's password.",
+    body: "An MFP account already uses your email address. Sign in here with that account's password, then open the module again from your Idealyst dashboard to connect them.",
   },
   unavailable: {
     title: "Sign-in from Idealyst isn't available right now",
     body: "You can still sign in here with your MFP account, or try again from Idealyst later.",
   },
+};
+
+const FOLLOW_UP = {
+  title: "You're signed in",
+  body: "Now open the module again from Idealyst to finish connecting.",
 };
 
 const REASON = requestedSsoReason();
@@ -25,8 +30,9 @@ export default function SsoNotice({ ui, signedIn }) {
   useEffect(() => { clearSsoReason(); }, []);
 
   // Every message asks the farmer to sign in, so it has done its job once they have.
-  if (!reason || signedIn) return null;
-  const message = MESSAGES[reason];
+  // Only the signin reason has a second step: opening the module again from Idealyst.
+  if (!reason || (signedIn && reason !== "signin")) return null;
+  const message = signedIn ? FOLLOW_UP : MESSAGES[reason];
 
   return (
     <div role="alert" style={{ flexShrink: 0, padding: "12px 28px 2px", background: T.bgAlt, borderBottom: `1px solid ${T.border}` }}>
