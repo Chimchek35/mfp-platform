@@ -56,3 +56,21 @@ export function requestedModule(known) {
   const value = new URLSearchParams(window.location.search).get("module");
   return value && known.includes(value) ? value : null;
 }
+
+// Why a sign-in handoff from the Idealyst web app sent the farmer back here
+// (?sso=expired), as set by lib/idealyst-sso.js. Only known reasons count.
+const SSO_REASONS = ["expired", "signin", "unavailable"];
+export function requestedSsoReason() {
+  if (typeof window === "undefined") return null;
+  const value = new URLSearchParams(window.location.search).get("sso");
+  return SSO_REASONS.includes(value) ? value : null;
+}
+
+// Drops ?sso= from the address bar so a refresh or shared link doesn't repeat the notice.
+export function clearSsoReason() {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("sso")) return;
+  url.searchParams.delete("sso");
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+}
