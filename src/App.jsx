@@ -6,6 +6,7 @@ import { profileContract, visionContract, financialContract, hasAccess, owns, FR
 import EagleEye from "./EagleEye.jsx";
 import { HOME_MODULE, apiUrl, externalUrlFor, requestedModule } from "./site.js";
 import UnlockPanel from "./UnlockPanel.jsx";
+import SsoNotice from "./SsoNotice.jsx";
 import FarmKnowledgeSearch from "./FarmKnowledgeSearch.jsx";
 import { RiskReadyModule, RiskReadyRail, resolvePlan, planProgress, STEPS as RISK_STEPS } from "./risk-ready";
 import { MFP_BLOCKS, MFP_UNCOVERED_BLOCKS, isMFPProfile, validateProfile, importProfile, applyOverrides as applyProfileOverrides, computeBlockScores, exportProfile, noProfileSummary, coverageOf, to100, clamp5 } from "./mfp-profile.js";
@@ -7859,6 +7860,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
           <AccountMenu ui={{ T, btnStyle, inputStyle, labelStyle, Flag }} session={session} pending={sessionPending} syncState={syncState} />
         </div>
       </header>
+      <SsoNotice ui={{ T, Flag }} signedIn={!!accountId} />
 
       <div style={{ display:"flex", flex:1, overflow:"hidden" }}>
 
