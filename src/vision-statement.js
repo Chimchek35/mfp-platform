@@ -132,7 +132,8 @@ function overlap(a, b) {
 
 /** What the server sends the model. Person-dependent items are removed here. */
 export function modelPayload(inp) {
-  const { personal, ...rest } = inp;
+  const rest = { ...inp };
+  delete rest.personal;
   return rest;
 }
 
