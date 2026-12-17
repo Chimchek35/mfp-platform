@@ -6040,7 +6040,7 @@ const VIS_STAGES = [
   { n:6, label:"Trade-offs" },
   { n:7, label:"Turn values into rules" },
   { n:8, label:"Check decision coverage" },
-  { n:9, label:"The strategic plan" },
+  { n:9, label:"The strategic vision" },
   { n:10, label:"The document" },
   { n:11, label:"Rollout guide" },
 ];
@@ -6050,7 +6050,7 @@ const VIS_STEPS = [
   { label:"Capabilities", sub:"Advantages, competencies & personal strengths", from:1, to:3 },
   { label:"Values", sub:"The principles that guide decisions", from:4, to:6 },
   { label:"Rules", sub:"Operating rules and the decisions they govern", from:7, to:8 },
-  { label:"Strategic plan", sub:"Your shared strategic direction", from:9, to:9 },
+  { label:"Strategic vision", sub:"Your shared strategic direction", from:9, to:9 },
   { label:"Document", sub:"The approved plan you share", from:10, to:10 },
   { label:"Rollout", sub:"Communicate it and keep it current", from:11, to:11 },
 ];
@@ -6122,7 +6122,7 @@ const VIS_SEQUENCE = {
   6:{ why:"Values show their weight when two good options pull in different directions. Thinking through trade-offs helps you see how each value shapes your decisions.", ex:"Turning down a contract, a tenant, or a price because it did not fit how you want to operate." },
   7:{ why:"Rules translate your values into forward-looking guidance that you and your team can apply, and link each rule to the decisions it governs. A rule can still allow exceptions.", ex:"\u201CWe do not rent ground we cannot farm to our standard, unless the family agrees it is needed to keep a key landlord.\u201D" },
   8:{ why:"A quick check that every rule is connected to at least one real decision, so the plan shows up where choices are made.", ex:"The borrowing rule governs capital purchases in Financial Analysis and sequencing in Revenue Diversification." },
-  9:{ why:"Bring your approved work together into a strategic plan in your own words. Starter templates and examples are there so you do not write from scratch.", ex:"\u201CWe are a third-generation corn, soybean, and cow-calf operation in Story County.\u201D" },
+  9:{ why:"Bring your approved work together into a strategic vision in your own words. Starter templates and examples are there so you do not write from scratch.", ex:"\u201CWe are a third-generation corn, soybean, and cow-calf operation in Story County.\u201D" },
   10:{ why:"This is the plan you hand to family, employees, and your lender. Only sections you approved appear.", ex:"A one-page plan for the lender file, and a short form for the shop wall." },
   11:{ why:"A plan only works if people hear it well and it gets revisited. This step helps you plan how to introduce it and keep it current.", ex:"Talk with your successor one-on-one first, then walk the crew through the rules at the spring meeting." },
 };
@@ -6570,7 +6570,7 @@ function VIS1({ vis, setVis, profile, setProfile, goProfile }) {
             </div>
           )}
           {s.personDependent > 0 && <div style={{ marginTop:13 }}><Flag type="info">{s.personDependent === 1 ? "One strength currently travels" : `${s.personDependent} strengths currently travel`} with a person rather than the business. That is the most useful thing this module hands to a succession plan, and the Legacy module picks it up directly.</Flag></div>}
-          {s.real > 0 && <div style={{ marginTop:13 }}><Flag type="ok">{s.real === 1 ? "One competitive advantage" : `${s.real} competitive advantages`} identified. That is what your strategic plan should lead with.</Flag></div>}
+          {s.real > 0 && <div style={{ marginTop:13 }}><Flag type="ok">{s.real === 1 ? "One competitive advantage" : `${s.real} competitive advantages`} identified. That is what your strategic vision should lead with.</Flag></div>}
         </div>
       )}
       </SectionSteps>
@@ -6840,7 +6840,7 @@ const VIS_PLAN_SECTIONS = [
   { k:"howKnow",    label:"How we will measure progress", hint:"Three or four measures you will check at each review.", ex:"Working capital above 25 percent of expenses. Successor managing the cattle enterprise by 2028.", starter:"1. [Measure and target]\n2. [Measure and target]\n3. [Measure and target]" },
 ];
 
-// ── Vision 9 — The strategic plan ────────────────────────────────────────────
+// ── Vision 9 — The strategic vision ────────────────────────────────────────────
 function VIS7({ vis, setVis, profile }) {
   const s = visStats(vis);
   const pub = vis.published || {};
@@ -6872,7 +6872,7 @@ function VIS7({ vis, setVis, profile }) {
 
   return (
     <div>
-      <Head eyebrow={visEyebrow(9)} title="The strategic plan" sub="Your approved work assembled into a strategic plan, in your own words. Each section has guidance, an example, and a starter you can edit, so you are never writing from a blank page." />
+      <Head eyebrow={visEyebrow(9)} title="The strategic vision" sub="Your approved work assembled into a strategic vision, in your own words. Each section has guidance, an example, and a starter you can edit, so you are never writing from a blank page." />
 
       <SectionSteps>
       <div style={cardStyle({ borderLeft:`3px solid ${T.blue}` })}>
@@ -7105,7 +7105,7 @@ function VIS8({ vis, setVis, profile, setProfile, goProfile }) {
     return (
       <div>
         <Head eyebrow={visEyebrow(10)} title="The document" sub="Nothing is approved for the plan yet." />
-        <Flag type="warn">Go back to The strategic plan and tick &quot;Approve for the plan&quot; on each section you are ready to share. Only approved sections are assembled here.</Flag>
+        <Flag type="warn">Go back to The strategic vision and tick &quot;Approve for the plan&quot; on each section you are ready to share. Only approved sections are assembled here.</Flag>
         {held.length > 0 && (
           <div style={cardStyle()}>
             <div style={cardLblStyle()}>Written but not approved</div>
@@ -7120,12 +7120,12 @@ function VIS8({ vis, setVis, profile, setProfile, goProfile }) {
 
   return (
     <div>
-      <Head eyebrow={visEyebrow(10)} title="The document" sub="Your approved sections, assembled automatically into a strategic plan you can share. Sorting notes, trade-offs, and other working material stay in your private record." />
+      <Head eyebrow={visEyebrow(10)} title="The document" sub="Your approved sections, assembled automatically into a strategic vision you can share. Sorting notes, trade-offs, and other working material stay in your private record." />
 
       <VisStatement vis={vis} setVis={setVis} profile={profile} goProfile={goProfile} />
 
       <div style={{ display:"flex", gap:8, alignItems:"center", borderBottom:`1px solid ${T.border}`, marginBottom:18, flexWrap:"wrap" }}>
-        {[["full","Strategic plan"],["short","Short form"]].map(([k,lab]) => {
+        {[["full","Strategic vision"],["short","Short form"]].map(([k,lab]) => {
           const on = form === k;
           return <button key={k} onClick={()=>setForm(k)} style={{ background:"none", border:"none", borderBottom:`2px solid ${on?T.navy:"transparent"}`, padding:"9px 4px", marginBottom:-1, marginRight:14, cursor:"pointer", font:"inherit", fontSize:14, fontWeight:on?600:500, color:on?T.navy:T.fgS }}>{lab}</button>;
         })}
@@ -7145,7 +7145,7 @@ function VIS8({ vis, setVis, profile, setProfile, goProfile }) {
       {form === "full" && (
         <div style={cardStyle({ padding:"34px 38px" })}>
           <div style={{ borderBottom:`2px solid ${T.navy}`, paddingBottom:14, marginBottom:22 }}>
-            <div style={{ fontSize:10.5, letterSpacing:"0.15em", textTransform:"uppercase", color:T.fgS, marginBottom:5 }}>Strategic plan</div>
+            <div style={{ fontSize:10.5, letterSpacing:"0.15em", textTransform:"uppercase", color:T.fgS, marginBottom:5 }}>Strategic vision</div>
             <div style={{ fontSize:23, fontWeight:600, color:T.navy, lineHeight:1.25 }}>{farmName || "Our farm"}</div>
             {vis.reviewCadence && <div style={{ fontSize:12, color:T.fgS, marginTop:5 }}>Next review: {vis.reviewCadence}</div>}
           </div>
