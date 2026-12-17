@@ -4462,32 +4462,74 @@ const legacyTier = (leg) => {
 function LegacyVoiceField({ children }) {
   const [listening, setListening] = useState(false);
   const [supported, setSupported] = useState(true);
+  const [interim, setInterim] = useState("");
+  const [voiceError, setVoiceError] = useState("");
   const recognitionRef = useRef(null);
+  const wantListeningRef = useRef(false);
+  const childrenRef = useRef(children);
+
+  useEffect(() => { childrenRef.current = children; });
 
   useEffect(() => {
+    if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) setSupported(false);
+    return () => { wantListeningRef.current = false; recognitionRef.current?.abort?.(); recognitionRef.current = null; };
+  }, []);
+
+  const startRecognition = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) { setSupported(false); return undefined; }
+    if (!SpeechRecognition) return;
     const recognition = new SpeechRecognition();
-    recognition.continuous = false;
-    recognition.interimResults = false;
+    recognition.continuous = true;
+    recognition.interimResults = true;
     recognition.lang = "en-US";
     recognition.onresult = (event) => {
-      const spoken = event.results?.[0]?.[0]?.transcript?.trim();
-      if (!spoken || !children?.props?.onChange) return;
-      const current = children.props.value || "";
-      children.props.onChange({ target: { value: `${current}${current ? " " : ""}${spoken}` } });
+      let finalText = "";
+      let interimText = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const piece = event.results[i][0]?.transcript || "";
+        if (event.results[i].isFinal) finalText += piece; else interimText += piece;
+      }
+      setInterim(interimText.trim());
+      const spoken = finalText.trim();
+      const onChange = childrenRef.current?.props?.onChange;
+      if (!spoken || !onChange) return;
+      const current = childrenRef.current.props.value || "";
+      onChange({ target: { value: `${current}${current && !/\s$/.test(current) ? " " : ""}${spoken}` } });
     };
-    recognition.onend = () => setListening(false);
-    recognition.onerror = () => setListening(false);
+    recognition.onerror = (event) => {
+      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+        wantListeningRef.current = false;
+        setVoiceError("Microphone access is blocked. Allow it in your browser settings and try again.");
+      }
+    };
+    recognition.onend = () => {
+      setInterim("");
+      if (wantListeningRef.current) {
+        // Browsers end a session after a pause or a time cap; restart until the farmer presses Stop.
+        setTimeout(() => {
+          if (!wantListeningRef.current) return;
+          try { startRecognition(); } catch { wantListeningRef.current = false; setListening(false); }
+        }, 150);
+      } else {
+        setListening(false);
+      }
+    };
     recognitionRef.current = recognition;
-    return () => { recognition.stop(); recognitionRef.current = null; };
-  }, [children]);
+    recognition.start();
+  };
 
   const toggleListening = () => {
     if (!supported) return;
-    if (listening) { recognitionRef.current?.stop(); setListening(false); return; }
-    recognitionRef.current?.start();
-    setListening(true);
+    if (listening) {
+      wantListeningRef.current = false;
+      recognitionRef.current?.stop();
+      setListening(false);
+      setInterim("");
+      return;
+    }
+    setVoiceError("");
+    wantListeningRef.current = true;
+    try { startRecognition(); setListening(true); } catch { wantListeningRef.current = false; }
   };
 
   return (
@@ -4498,7 +4540,8 @@ function LegacyVoiceField({ children }) {
           {listening ? "Stop" : "Speak"}
         </button>
       </div>
-      {listening && <div role="status" style={{ marginTop:5, fontSize:11.5, color:T.blue }}>Listening… pause when you&apos;re finished.</div>}
+      {listening && <div role="status" style={{ marginTop:5, fontSize:11.5, color:T.blue }}>Listening… keep talking as long as you like, then press Stop.{interim ? ` ${interim}` : ""}</div>}
+      {voiceError && <div role="alert" style={{ marginTop:4, fontSize:11, color:T.fgS }}>{voiceError}</div>}
       {!supported && <div style={{ marginTop:4, fontSize:11, color:T.fgS }}>Voice input is unavailable in this browser.</div>}
     </div>
   );

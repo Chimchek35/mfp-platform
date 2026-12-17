@@ -40,28 +40,74 @@ export function TalkItThrough({
   const [applied, setApplied] = useState<string | null>(null)
   const recRef = useRef<any>(null)
 
-  useEffect(() => () => recRef.current?.abort?.(), [])
+  const wantRef = useRef(false)
+  const baseRef = useRef('')
 
-  const start = () => {
+  useEffect(
+    () => () => {
+      wantRef.current = false
+      recRef.current?.abort?.()
+    },
+    [],
+  )
+
+  const begin = () => {
     const Ctor = getRecognitionCtor()
     if (!Ctor) return
     const rec = new Ctor()
     rec.lang = 'en-US'
     rec.interimResults = true
-    rec.continuous = false
+    rec.continuous = true
     rec.onresult = (e: any) => {
-      const transcript = Array.from(e.results as ArrayLike<any>)
-        .map((r: any) => r[0].transcript)
-        .join(' ')
-      setText(transcript)
+      let finalText = ''
+      let interimText = ''
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const piece = e.results[i][0]?.transcript ?? ''
+        if (e.results[i].isFinal) finalText += piece
+        else interimText += piece
+      }
+      if (finalText) baseRef.current = `${baseRef.current}${baseRef.current && !/\s$/.test(baseRef.current) ? ' ' : ''}${finalText.trim()}`
+      setText(`${baseRef.current}${interimText ? `${baseRef.current ? ' ' : ''}${interimText.trim()}` : ''}`)
     }
-    rec.onend = () => setListening(false)
-    rec.onerror = () => setListening(false)
+    rec.onerror = (e: any) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') wantRef.current = false
+    }
+    // Browsers end a session after a pause or time cap; restart until the user presses Stop.
+    rec.onend = () => {
+      if (wantRef.current) {
+        setTimeout(() => {
+          if (!wantRef.current) return
+          try {
+            begin()
+          } catch {
+            wantRef.current = false
+            setListening(false)
+          }
+        }, 150)
+      } else {
+        setListening(false)
+      }
+    }
     recRef.current = rec
-    setListening(true)
     rec.start()
   }
-  const stop = () => recRef.current?.stop?.()
+
+  const start = () => {
+    baseRef.current = text.trim()
+    wantRef.current = true
+    setListening(true)
+    try {
+      begin()
+    } catch {
+      wantRef.current = false
+      setListening(false)
+    }
+  }
+  const stop = () => {
+    wantRef.current = false
+    recRef.current?.stop?.()
+    setListening(false)
+  }
 
   const run = () => {
     const heard = text.trim()
@@ -136,7 +182,7 @@ export function TalkItThrough({
           </Btn>
         </div>
         <div aria-live="polite" className="flex flex-col gap-3">
-          {listening && <p className="text-sm text-muted-foreground">Listening…</p>}
+          {listening && <p className="text-sm text-muted-foreground">Listening… take your time, then press Stop listening.</p>}
           {applied && <p className="rounded-md bg-tint-green p-3 text-sm text-green">{applied}</p>}
           {result && (
             <div className="flex flex-col gap-3 rounded-md border border-brand/40 bg-tint-blue p-3">
