@@ -1,6 +1,7 @@
 import { initialState } from './sample'
 import { US_STATES } from './options'
-import type { AdjacentKey, EnterpriseKey, FarmState, FarmType } from './types'
+import { uid } from './context'
+import type { AdjacentKey, AssetKey, EnterpriseKey, FarmState, FarmType, Threat } from './types'
 
 /** The parts of the platform's Farm Profile and Financial Analysis the Plan Builder can read. */
 export interface MfpProfileLike {
@@ -13,6 +14,18 @@ export interface MfpProfileLike {
 export interface MfpFinancialLike {
   enterprises?: string[]
   s3vals?: { acres?: string | number }
+  [key: string]: unknown
+}
+
+/** The part of the Team and Structure contract the Plan Builder reads. */
+export interface MfpTeamLike {
+  singlePersonRoles?: { role?: string; name?: string }[]
+  [key: string]: unknown
+}
+
+/** The part of the Adoption and Efficiency contract the Plan Builder reads: investments with a "go" verdict. */
+export interface MfpAdoptionLike {
+  approvedInvestments?: { name?: string; type?: string; cost?: number | null }[]
   [key: string]: unknown
 }
 
@@ -96,7 +109,57 @@ function parseAcres(size: string, fallback?: string | number): number | null {
  * "Your operation" step opens with the farm type, enterprises, state and acres filled in.
  * Only used when no plan exists yet; after that the plan is the source of truth.
  */
-export function seedPlanFromMfp(profile?: MfpProfileLike | null, fa?: MfpFinancialLike | null): FarmState {
+function keyPersonThreat(team?: MfpTeamLike | null): Threat | null {
+  const roles = (team?.singlePersonRoles ?? []).filter((r) => (r?.role || r?.name || '').trim())
+  if (!roles.length) return null
+  const list = roles.slice(0, 3).map((r) => (r.name ? `${r.role || 'a role'} (${r.name})` : r.role)).join(', ')
+  const more = roles.length > 3 ? ` and ${roles.length - 3} more` : ''
+  return {
+    id: uid(),
+    label: `Key person out: only one person can do ${list}${more} (from Team and Structure)`,
+    category: 'personnel',
+    probability: 3,
+    severity: 4,
+    source: 'suggested',
+    ruleId: 'ts-single-person',
+  }
+}
+
+const ASSET_WORDS: [AssetKey, RegExp][] = [
+  ['grainBins', /\bgrain bins?|\bbins?\b|grain storage/i],
+  ['grainDryer', /\bdryer|drying/i],
+  ['combine', /\bcombine|harvester/i],
+  ['hayStorage', /\bhay (barn|shed|storage)/i],
+  ['livestockBarns', /\bbarn|freestall|hog house|poultry house/i],
+  ['milkingRefrigeration', /\bmilking|robot milker|bulk tank|refrigerat/i],
+  ['shopBuildings', /\bshop|machine shed/i],
+  ['fuelStorage', /\bfuel tank|fuel storage/i],
+  ['solarEv', /\bsolar|\bev charg|battery storage/i],
+  ['sprinklers', /\bpivot|irrigation|sprinkler/i],
+]
+
+function investmentSeeds(adoption?: MfpAdoptionLike | null): { threats: Threat[]; assets: Partial<Record<AssetKey, boolean>> } {
+  const items = (adoption?.approvedInvestments ?? []).filter((i) => (i?.name || '').trim()).slice(0, 5)
+  const assets: Partial<Record<AssetKey, boolean>> = {}
+  const threats: Threat[] = items.map((i) => {
+    const name = (i.name || '').trim()
+    for (const [key, rx] of ASSET_WORDS) if (rx.test(name)) assets[key] = true
+    const tech = i.type === 'tech' || i.type === 'software'
+    const cost = typeof i.cost === 'number' && i.cost > 0 ? `, about $${Math.round(i.cost).toLocaleString('en-US')}` : ''
+    return {
+      id: uid(),
+      label: `New asset to protect: ${name}${cost} (approved in Adoption and Efficiency)`,
+      category: tech ? 'technology' : 'facility',
+      probability: 2,
+      severity: 3,
+      source: 'suggested',
+      ruleId: `ae-investment-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}`,
+    }
+  })
+  return { threats, assets }
+}
+
+export function seedPlanFromMfp(profile?: MfpProfileLike | null, fa?: MfpFinancialLike | null, team?: MfpTeamLike | null, adoption?: MfpAdoptionLike | null): FarmState {
   const base = initialState()
   const text = `${profile?.productionMix ?? ''} ${profile?.ventures ?? ''}`
   const enterprises = new Set<EnterpriseKey>()
@@ -117,7 +180,12 @@ export function seedPlanFromMfp(profile?: MfpProfileLike | null, fa?: MfpFinanci
       acres: parseAcres(profile?.size ?? '', fa?.s3vals?.acres),
     },
   }
+  const keyPerson = keyPersonThreat(team)
+  if (keyPerson) seeded.threats = [...seeded.threats, keyPerson]
+  const invested = investmentSeeds(adoption)
+  if (invested.threats.length) seeded.threats = [...seeded.threats, ...invested.threats]
+  if (Object.keys(invested.assets).length) seeded.profile = { ...seeded.profile, assets: { ...seeded.profile.assets, ...invested.assets } }
   const p = seeded.profile
-  if (p.farmType || p.enterprises.length || p.adjacent.length || p.state || p.acres) seeded.seededFrom = 'mfp'
+  if (invested.threats.length || keyPerson || p.farmType || p.enterprises.length || p.adjacent.length || p.state || p.acres) seeded.seededFrom = 'mfp'
   return seeded
 }

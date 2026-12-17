@@ -2,13 +2,22 @@ import { Children, Fragment, isValidElement, useState, useMemo, useRef, useEffec
 import { loadSavedWork, loadFarm, syncSavedWork, syncFarmContracts, resetFarmSyncCache } from "./backend.js";
 import { useSession } from "./auth-client.js";
 import AccountMenu from "./AccountMenu.jsx";
-import { profileContract, visionContract, financialContract, hasAccess, owns, FREE_ACCESS, PRODUCTS } from "./shared/contracts.js";
+import { profileContract, visionContract, financialContract, teamContract, adoptionContract, hasAccess, owns, FREE_ACCESS, PRODUCTS } from "./shared/contracts.js";
 import EagleEye from "./EagleEye.jsx";
 import { HOME_MODULE, apiUrl, externalUrlFor, requestedModule } from "./site.js";
 import UnlockPanel from "./UnlockPanel.jsx";
 import SsoNotice from "./SsoNotice.jsx";
+import { statementInputs, statementReadiness, templateStatements, checkStatement, modelPayload, wordCount, MAX_STATEMENT_WORDS } from "./vision-statement.js";
 import FarmKnowledgeSearch from "./FarmKnowledgeSearch.jsx";
 import { RiskReadyModule, RiskReadyRail, resolvePlan, planProgress, STEPS as RISK_STEPS } from "./risk-ready";
+import { TeamStructureModule, TeamStructureRail } from "./team-structure/index.jsx";
+import { TS_DEFAULT, TS_STAGES, resolveTeam, trackScores } from "./team-structure/lib/model.js";
+import { AdoptionEfficiencyModule, AdoptionEfficiencyRail } from "./adoption-efficiency/index.jsx";
+import { adoptionState } from "./adoption-efficiency/lib/state.js";
+import { AE_DEFAULT, AE_STAGES } from "./adoption-efficiency/lib/model.js";
+import { RecordsCheck } from "./financial-records/components/RecordsCheck.jsx";
+import { RecordsView, RecordsRailRow, RecordsFlag, RecordsPrompt, ReliabilityChip, RecordsHelpLink } from "./financial-records/components/RecordsView.jsx";
+import { configureRecords, recordsGateActive, recordsPromptActive, recordsViewOpen, openRecords, recordsNextStep } from "./financial-records/lib/model.js";
 import { MFP_BLOCKS, MFP_UNCOVERED_BLOCKS, isMFPProfile, validateProfile, importProfile, applyOverrides as applyProfileOverrides, computeBlockScores, exportProfile, noProfileSummary, coverageOf, to100, clamp5 } from "./mfp-profile.js";
 import { peerClassOf, peerKindOf, peerBand, peerBenchText, surveyShareText, surveyBlockMean, SURVEY } from "./peer-class.js";
 
@@ -558,7 +567,10 @@ function FA0({ fa, setFA }) {
   const set = (key, value) => setFA(s => ({ ...s, accounting:{ ...(s.accounting||{}), [key]:value } }));
   const setQ = value => setFA(s => ({ ...s, accountingQuestion: Math.max(0, Math.min(5, value)) }));
   const Option = ({ group, value, children }) => <button type="button" onClick={() => set(group, value)} style={{ display:"block", width:"100%", padding:"13px 15px", marginBottom:8, textAlign:"left", borderRadius:8, border:p[group]===value?`2px solid ${T.blue}`:`1px solid ${T.border}`, background:p[group]===value?T.blueL:"#fff", color:p[group]===value?T.blue:T.navy, cursor:"pointer", fontSize:14, fontWeight:600 }}>{children}</button>;
+  const recordsUi = { T, cardStyle, cardLblStyle, btnStyle, inputStyle, Flag, Head };
+  if (recordsGateActive(fa)) return <RecordsCheck fa={fa} setFA={setFA} ui={recordsUi} />;
   return <div>
+    {recordsPromptActive(fa) && <RecordsPrompt fa={fa} setFA={setFA} ui={recordsUi} />}
     <Head eyebrow="Financial Analysis · Stage 1" title="Start with how you keep the books" sub="First, define what your records can tell us." />
     <div style={{ ...cardStyle(), display:q===0?"block":"none" }}><div style={cardLblStyle()}>What accounting basis do you use?</div>
       <Option group="basis" value="cash">Cash basis — I mostly track money when it moves</Option>
@@ -1215,6 +1227,33 @@ const capacityAssetsOf = (fa, rdData) => ({ ...EMPTY_CAPACITY.assets, ...(((rdDa
 // the merged capacity counts. Prefer this over computeFARatios(fa.s3vals) whenever
 // the whole fa object is at hand.
 const faRatiosOf = (fa, rdData) => computeFARatios(((fa||{}).s3vals)||{}, { kind: peerKindOf(fa), capacity: capacityAssetsOf(fa, rdData) });
+
+// The efficiency slice Adoption and Efficiency reads, from the same ratio engine.
+// Statuses and benches come from the ratio rows, so peer bands and tenure
+// normalization match Financial Analysis exactly.
+const aeEfficiencyOf = (fa, rdData) => {
+  const R = faRatiosOf(fa, rdData);
+  if (!R.hasData) return null;
+  const row = (k) => (R.ratios || []).find(r => r.key === k);
+  const pick = (k, v) => { const r = row(k); return v === null || v === undefined ? null : { value: v, status: r?.status || "blank", bench: r?.bench || null }; };
+  const landExcluded = R.opAssetTurnover !== null && R.landValue > 0;
+  const band = R.laborEfficiency === null ? null : peerBand(R.laborEfficiency, "laborEfficiency", R.peerClass);
+  const v = (k) => parseFloat((fa?.s3vals || {})[k]) || 0;
+  const avgDebt = (v("beginLiab") + v("endLiab")) / ((v("beginLiab") > 0) + (v("endLiab") > 0) || 1);
+  const out = {
+    oer: pick("oer", R.oer),
+    assetTurnover: landExcluded ? { ...pick("opAssetTurnover", R.opAssetTurnover), landExcluded: true } : R.assetTurnover === null ? null : { ...pick("assetTurnover", R.assetTurnover), landExcluded: false },
+    machCostPerAcre: R.machCostPerAcre,
+    labor: R.laborEfficiency === null ? null : { value: R.laborEfficiency, status: band?.status || "blank", bench: laborTargetFor(fa).basis },
+    dscrNumerator: R.nfifo, debtService: v("interest") + v("principal"), workingCapital: R.workingCapital,
+    borrowingRate: v("interest") > 0 && avgDebt > 0 ? Math.round((v("interest") / avgDebt) * 1000) / 10 : null,
+    peerClassLabel: R.peerClass?.label || "general bands", tenureClass: R.tenureClass || null,
+  };
+  const scored = [out.oer, out.assetTurnover, out.labor].filter(r => r && r.status !== "blank");
+  const rank = { vuln:0, watch:1, strong:2 };
+  out.category = scored.length ? scored.reduce((w, r) => rank[r.status] < rank[w.status] ? r : w).status : null;
+  return out;
+};
 
 // Revenue concentration. HHI is scale-free, so unlike a count of revenue sources it
 // compares across any size of operation without a peer class. Its inverse, the
@@ -3302,7 +3341,7 @@ function EfficiencyValueImpact({ sel, lev, ratios }) {
 // FARM PROFILE — a single 360° farm view that fills in as the farmer completes
 // onboarding and assessments, and feeds relevant fields back into FA, RD, and Risk
 // so nothing has to be entered twice.
-// ════════════��════════════════════════════════════════════════════════════════
+// ════════════��═════════════════════════════════════════════════���══════════════
 const ENT_KEYWORDS = { grain:["corn","soy","soybean","wheat","grain","oats"], dairy:["dairy","milk"], beef:["cattle","beef","cow-calf","cow calf"], hogs:["hog","hogs","swine","pork"], perennials:["perennial","orchard","vineyard","agroforestry"], produce:["produce","vegetable","vegetables","market garden"], other:["other","mixed enterprise"] };
 const matchEnterprisesFromText = (text) => {
   const t = (text||"").toLowerCase();
@@ -3357,12 +3396,12 @@ const AP_CATS = {
 const AP_AREAS = [
   { n:1,  id:"vision",     label:"Strategic vision & planning",  cat:"fundamentals", score:2.7, weight:"standard",   module:null },
   { n:2,  id:"advantage",  label:"Competitive advantage",        cat:"fundamentals", score:3.2, weight:"standard",   module:null },
-  { n:3,  id:"records",    label:"Records & data management",    cat:"fundamentals", score:3.0, weight:"standard",   module:null },
-  { n:4,  id:"workforce",  label:"Workforce planning",           cat:"fundamentals", score:1.3, weight:"standard",   module:null },
+  { n:3,  id:"records",    label:"Records & data management",    cat:"fundamentals", score:3.0, weight:"standard",   module:"fa-records" },
+  { n:4,  id:"workforce",  label:"Workforce planning",           cat:"fundamentals", score:1.3, weight:"standard",   module:"ts" },
   { n:5,  id:"finanalysis",label:"Financial analysis",           cat:"growth",       score:2.5, weight:"value",      module:"fa" },
   { n:6,  id:"market",     label:"Market analysis",              cat:"growth",       score:2.9, weight:"standard",   module:null },
   { n:7,  id:"incomediv",  label:"Income diversification",       cat:"growth",       score:2.2, weight:"value",      module:"rd" },
-  { n:8,  id:"adoption",   label:"Adoption & efficiency",        cat:"production",   score:3.4, weight:"standard",   module:null },
+  { n:8,  id:"adoption",   label:"Adoption & efficiency",        cat:"production",   score:3.4, weight:"standard",   module:"ae" },
   { n:9,  id:"riskprot",   label:"Risk & protection",            cat:"production",   score:2.4, weight:"constraint", module:"risk" },
   { n:10, id:"ventures",   label:"Ventures beyond production",   cat:"production",   score:3.1, weight:"standard",   module:"rd" },
   { n:11, id:"knowledge",  label:"Knowledge management",         cat:"legacy",       score:1.3, weight:"constraint", module:"legacy" },
@@ -3644,7 +3683,7 @@ const AP_FALLBACK = {
   tools:[], toolcount:"No partner tools in this area yet",
 };
 
-const AP_MODULE_LABEL = { fa:"Financial Analysis", rd:"Revenue Diversification", risk:"Risk Ready", legacy:"Legacy" };
+const AP_MODULE_LABEL = { fa:"Financial Analysis", "fa-records":"Financial Analysis", rd:"Revenue Diversification", risk:"Risk Ready", legacy:"Legacy" };
 
 // Compact carry-forward of the four financial health categories, shown inside the
 // modules so the numbers travel with the farmer rather than living only on one page.
@@ -3893,7 +3932,7 @@ function AssessmentProfileView({ mfp, scored, coverage, onFields, onError, onExp
   </>);
 }
 
-function FarmProfilePage({ profile, setProfile, fa, rd, goFA, goRD, goRisk, goLegacy }) {
+function FarmProfilePage({ profile, setProfile, fa, rd, goFA, goRD, goRisk, goLegacy, goTeam, goAdoption, goRecords }) {
   const set = (field) => (e) => setProfile(s => ({ ...s, [field]: e.target.value }));
   const [pri, setPri] = useState(0);
   const [view, setView] = useState("glance");
@@ -3931,7 +3970,7 @@ function FarmProfilePage({ profile, setProfile, fa, rd, goFA, goRD, goRisk, goLe
   const entHHI = enterpriseRevenueHHI(fa);
   const posIdx = byScore.findIndex(a => a.id === area.id);
   const ordinal = ["1st","2nd","3rd","4th","5th","6th","7th","8th","9th","10th","11th","12th"][posIdx];
-  const startModule = () => { if (area.module==="fa") goFA(1); else if (area.module==="rd") goRD(1); else if (area.module==="risk") goRisk(1); else if (area.module==="legacy") goLegacy(1); };
+  const startModule = () => { if (area.module==="fa") goFA(1); else if (area.module==="fa-records" && goRecords) goRecords(); else if (area.module==="rd") goRD(1); else if (area.module==="risk") goRisk(1); else if (area.module==="legacy") goLegacy(1); else if (area.module==="ts" && goTeam) goTeam(1); else if (area.module==="ae" && goAdoption) goAdoption(1); };
 
   const findColor = FIND_COLOR;
 
@@ -4429,32 +4468,74 @@ const legacyTier = (leg) => {
 function LegacyVoiceField({ children }) {
   const [listening, setListening] = useState(false);
   const [supported, setSupported] = useState(true);
+  const [interim, setInterim] = useState("");
+  const [voiceError, setVoiceError] = useState("");
   const recognitionRef = useRef(null);
+  const wantListeningRef = useRef(false);
+  const childrenRef = useRef(children);
+
+  useEffect(() => { childrenRef.current = children; });
 
   useEffect(() => {
+    if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) setSupported(false);
+    return () => { wantListeningRef.current = false; recognitionRef.current?.abort?.(); recognitionRef.current = null; };
+  }, []);
+
+  const startRecognition = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) { setSupported(false); return undefined; }
+    if (!SpeechRecognition) return;
     const recognition = new SpeechRecognition();
-    recognition.continuous = false;
-    recognition.interimResults = false;
+    recognition.continuous = true;
+    recognition.interimResults = true;
     recognition.lang = "en-US";
     recognition.onresult = (event) => {
-      const spoken = event.results?.[0]?.[0]?.transcript?.trim();
-      if (!spoken || !children?.props?.onChange) return;
-      const current = children.props.value || "";
-      children.props.onChange({ target: { value: `${current}${current ? " " : ""}${spoken}` } });
+      let finalText = "";
+      let interimText = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const piece = event.results[i][0]?.transcript || "";
+        if (event.results[i].isFinal) finalText += piece; else interimText += piece;
+      }
+      setInterim(interimText.trim());
+      const spoken = finalText.trim();
+      const onChange = childrenRef.current?.props?.onChange;
+      if (!spoken || !onChange) return;
+      const current = childrenRef.current.props.value || "";
+      onChange({ target: { value: `${current}${current && !/\s$/.test(current) ? " " : ""}${spoken}` } });
     };
-    recognition.onend = () => setListening(false);
-    recognition.onerror = () => setListening(false);
+    recognition.onerror = (event) => {
+      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+        wantListeningRef.current = false;
+        setVoiceError("Microphone access is blocked. Allow it in your browser settings and try again.");
+      }
+    };
+    recognition.onend = () => {
+      setInterim("");
+      if (wantListeningRef.current) {
+        // Browsers end a session after a pause or a time cap; restart until the farmer presses Stop.
+        setTimeout(() => {
+          if (!wantListeningRef.current) return;
+          try { startRecognition(); } catch { wantListeningRef.current = false; setListening(false); }
+        }, 150);
+      } else {
+        setListening(false);
+      }
+    };
     recognitionRef.current = recognition;
-    return () => { recognition.stop(); recognitionRef.current = null; };
-  }, [children]);
+    recognition.start();
+  };
 
   const toggleListening = () => {
     if (!supported) return;
-    if (listening) { recognitionRef.current?.stop(); setListening(false); return; }
-    recognitionRef.current?.start();
-    setListening(true);
+    if (listening) {
+      wantListeningRef.current = false;
+      recognitionRef.current?.stop();
+      setListening(false);
+      setInterim("");
+      return;
+    }
+    setVoiceError("");
+    wantListeningRef.current = true;
+    try { startRecognition(); setListening(true); } catch { wantListeningRef.current = false; }
   };
 
   return (
@@ -4465,7 +4546,8 @@ function LegacyVoiceField({ children }) {
           {listening ? "Stop" : "Speak"}
         </button>
       </div>
-      {listening && <div role="status" style={{ marginTop:5, fontSize:11.5, color:T.blue }}>Listening… pause when you&apos;re finished.</div>}
+      {listening && <div role="status" style={{ marginTop:5, fontSize:11.5, color:T.blue }}>Listening… keep talking as long as you like, then press Stop.{interim ? ` ${interim}` : ""}</div>}
+      {voiceError && <div role="alert" style={{ marginTop:4, fontSize:11, color:T.fgS }}>{voiceError}</div>}
       {!supported && <div style={{ marginTop:4, fontSize:11, color:T.fgS }}>Voice input is unavailable in this browser.</div>}
     </div>
   );
@@ -6073,11 +6155,12 @@ const VIS_HOLDERS = [
 
 // Seeds the item list from what the farmer already wrote in the Farm Profile,
 // so the module never re-asks a question they have already answered.
+const isRealProfileField = (profile, f) => { const v = String((profile||{})[f]||"").trim(); return !!v && (!!profile?.profileImported || v !== String(GENERIC_FARM_STRATEGY[f]||"").trim()); };
 const visSeedItems = (profile) => {
   const out = [];
   const push = (kind, field, label) => {
     const raw = (profile||{})[field];
-    if (!raw || !String(raw).trim()) return;
+    if (!isRealProfileField(profile, field)) return;
     String(raw).split(/\.\s+|\n/).map(s=>s.trim()).filter(s=>s.length>8).slice(0,4)
       .forEach((text,i) => out.push({ id:`${field}-${i}`, kind, sourceLabel:label, text:text.replace(/\.$/,""), tests:{}, verdict:"untested" }));
   };
@@ -6246,7 +6329,7 @@ function VIS1({ vis, setVis, profile, setProfile, goProfile }) {
   const [draftAdvantage, setDraftAdvantage] = useState("");
   const seeded = !!vis.seeded;
   // The working profile starts from illustrative sample answers; only an uploaded MFP Profile may prefill capabilities.
-  const profileHasVision = !!profile?.profileImported && ["coreCompetency","advantage","values","nearTerm","longTerm"].some(f => (profile||{})[f] && String(profile[f]).trim());
+  const profileHasVision = ["coreCompetency","advantage","values","nearTerm","longTerm"].some(f => isRealProfileField(profile, f));
   // Profile answers load automatically as a first draft; asking someone to press
   // a button to import their own answers earns nothing.
   useEffect(() => {
@@ -6780,11 +6863,12 @@ function VIS7({ vis, setVis, profile }) {
     whyWeWin: pub.whyWeWin || (winners.length ? winners : competencies.slice(0,3)).map(i=>i.text).join(". "),
     values: pub.values || values.map(v => { const pr = (v.clarify||{}).practice; return pr ? `${v.text}: ${pr}` : v.text; }).join("\n"),
     wontDo: pub.wontDo || rules.map(r=>r.statement).join("\n"),
-    whereGoing: pub.whereGoing || goals.filter(g=>g.sourceLabel.includes("Long")).map(g=>g.text).join(". ") || goals.map(g=>g.text).join(". "),
+    whereGoing: pub.whereGoing || goals.filter(g=>g.sourceLabel.includes("Long")).map(g=>g.text).join(". ") || goals.map(g=>g.text).join(". ") || (isRealProfileField(p,"longTerm") ? String(p.longTerm).trim() : isRealProfileField(p,"nearTerm") ? String(p.nearTerm).trim() : ""),
     howKnow: pub.howKnow || "",
   }, assembled:true });
 
   const SECTIONS = VIS_PLAN_SECTIONS;
+  const normText = t => String(t||"").toLowerCase().replace(/\s+/g," ").trim();
 
   return (
     <div>
@@ -6824,6 +6908,16 @@ function VIS7({ vis, setVis, profile }) {
               <div style={{ fontSize:12.5, color:T.fgM, marginBottom:6, lineHeight:1.55 }}>{sec.hint}</div>
               <div style={{ fontSize:12, color:T.fgS, fontStyle:"italic", marginBottom:9, lineHeight:1.55 }}>Example: {sec.ex}</div>
               <LegacyVoiceField><textarea style={inputStyle({ minHeight:["wontDo","values"].includes(sec.k)?96:64, fontSize:14, lineHeight:1.65 })} value={pub[sec.k]||""} onChange={e=>setPub(sec.k, e.target.value)} placeholder={sec.starter} /></LegacyVoiceField>
+              {sec.k === "whereGoing" && isRealProfileField(p,"longTerm") && !normText(pub.whereGoing).includes(normText(p.longTerm)) && (
+                <div style={{ background:T.bgAlt, borderRadius:8, padding:"10px 12px", marginTop:10 }}>
+                  <div style={{ fontSize:11, color:T.fgS, marginBottom:4 }}>From your Farm Profile · Long-term direction</div>
+                  <div style={{ fontSize:13.5, color:T.fgM, lineHeight:1.6, marginBottom:8 }}>{String(p.longTerm).trim()}</div>
+                  <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+                    <button type="button" onClick={()=>setPub("whereGoing", String(p.longTerm).trim())} style={{ ...btnStyle("ghost"), fontSize:12 }}>Use this instead</button>
+                    <button type="button" onClick={()=>setPub("whereGoing", (pub.whereGoing||"").trim() ? `${pub.whereGoing.trim()}\n${String(p.longTerm).trim()}` : String(p.longTerm).trim())} style={{ ...btnStyle("ghost"), fontSize:12 }}>Add to what&apos;s here</button>
+                  </div>
+                </div>
+              )}
               {!(pub[sec.k]||"").trim() && <button type="button" onClick={()=>setPub(sec.k, sec.k==="doWhat" ? whoWeAreStarter : sec.starter)} style={{ ...btnStyle("ghost"), marginTop:8, fontSize:12 }}>Use the starter template</button>}
             </div>
           ))}
@@ -6859,7 +6953,129 @@ function VIS_PROFILE({ vis, profile, setProfile, goFA, fa, embedded = false }) {
   const field = (label,key,placeholder,multi=false) => <label style={{ ...labelStyle, display:"block" }}>{label}{multi?<textarea value={draft[key]||""} onChange={update(key)} placeholder={placeholder} style={inputStyle({ minHeight:70, marginTop:6 })} />:<input value={draft[key]||""} onChange={update(key)} placeholder={placeholder} style={inputStyle({ marginTop:6 })} />}</label>;
   const box = (title, text, color) => <div style={cardStyle({ marginBottom:0, borderTop:`4px solid ${color}` })}><div style={cardLblStyle()}>{title}</div><div style={{ color:text?T.fgM:T.fgS, fontSize:13.5, lineHeight:1.5 }}>{text || "This section will populate after the Strategic Vision intake or a JSON profile import."}</div></div>;
   const swot = { strengths:advantages.join("; "), weaknesses:draft.swotWeaknesses, opportunities:draft.swotOpportunities||draft.nearTerm, threats:draft.swotThreats||draft.productionMix };
-  return <div>{!embedded && <Head eyebrow="Strategic Vision · Profile and SWOT" title="Farm profile and SWOT" sub="This section combines the farm profile, JSON import, and vision-derived SWOT. It stays intentionally empty until the first two vision steps or an uploaded profile provide content." />}<div style={{ display:"flex", gap:24, alignItems:"flex-end", borderBottom:`1px solid ${T.border}`, marginBottom:24 }}><button type="button" onClick={()=>setProfileTab("profile")} style={{ background:"none", border:0, borderBottom:`3px solid ${profileTab==="profile"?T.blue:"transparent"}`, padding:"0 2px 12px", color:profileTab==="profile"?T.blue:T.fgS, fontWeight:700, cursor:"pointer" }}>Farm Profile</button><button type="button" onClick={()=>setProfileTab("swot")} style={{ background:"none", border:0, borderBottom:`3px solid ${profileTab==="swot"?T.blue:"transparent"}`, padding:"0 2px 12px", color:profileTab==="swot"?T.blue:T.fgS, fontWeight:700, cursor:"pointer" }}>Farm SWOT</button><button type="button" onClick={()=>setProfileTab("glance")} style={{ background:"none", border:0, borderBottom:`3px solid ${profileTab==="glance"?T.blue:"transparent"}`, padding:"0 2px 12px", color:profileTab==="glance"?T.blue:T.fgS, fontWeight:700, cursor:"pointer" }}>Business at a glance</button></div><div style={{ display:profileTab==="profile"?"block":"none" }}><div style={cardStyle({ borderTop:`4px solid ${T.blue}`, display:"none" })}><div style={cardLblStyle()}>Bring in an existing profile</div><p style={{ color:T.fgM, fontSize:13.5, lineHeight:1.5, marginTop:0 }}>Upload a Maximum Farm Potential JSON export to prefill these fields. The import stays in this working session until you save it.</p><input type="file" accept=".json,application/json" onChange={importJSON} /></div><div style={cardStyle()}><div style={cardLblStyle()}>Farm profile</div>{field("Farm name","name","e.g., Jensen Family Farms")}{field("Location","location","State and county")}{field("Size and production mix","productionMix","Acres, livestock, and primary enterprises",true)}{field("Business ventures beyond production","ventures","Services, shops, leases, or other ventures",true)}{field("Near-term objective","nearTerm","What should improve in the next 1–3 years?",true)}{field("Long-term direction","longTerm","Where is the farm headed?",true)}{field("Core values","values","What will this operation not trade away?",true)}{field("Core competencies","coreCompetency","What does this operation do well, even if a good neighbor could do it too?",true)}{field("Competitive advantage","advantage","What makes this operation difficult to copy?",true)}</div>{(profile||{}).strategicVision && <div style={cardStyle({ borderTop:`4px solid ${T.moss}` })}><div style={cardLblStyle()}>Standing Strategic Vision</div><div style={{ fontSize:12.5, color:T.fgS, marginBottom:10 }}>Saved {profile.strategicVision.updated} from the Document stage.</div>{(profile.strategicVision.sections||[]).filter(s=>s.text).map(s=><div key={s.key} style={{ marginBottom:10 }}><div style={{ fontSize:11, fontWeight:700, color:T.fgS, textTransform:"uppercase", letterSpacing:"0.05em", marginBottom:2 }}>{s.label}</div><div style={{ fontSize:13.5, color:T.fg, lineHeight:1.55, whiteSpace:"pre-wrap" }}>{s.text}</div></div>)}{(profile.visionShares||[]).length>0 && <div style={{ fontSize:12.5, color:T.fgM, marginTop:6 }}>Shared with: {profile.visionShares.map(s=>`${s.person?`${s.person} (${s.role})`:s.role}, ${s.date}`).join(" · ")}</div>}</div>}</div><div style={{ display:profileTab==="swot"?"block":"none" }}><div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(250px,1fr))", gap:14 }}>{box("Strengths",hasVisionInputs?swot.strengths:"",T.green)}{box("Weaknesses / trade-offs",hasVisionInputs?swot.weaknesses:"",T.amber)}{box("Opportunities",hasVisionInputs?swot.opportunities:"",T.blue)}{box("Threats / conditions",hasVisionInputs?swot.threats:"",T.red)}</div></div><div style={{ display:profileTab==="glance"?"block":"none" }}><div style={cardStyle()}><div style={cardLblStyle()}>Business at a glance</div><div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))", gap:12 }}>{[["Farm name",draft.name],["Location",draft.location],["Production mix",draft.productionMix],["Near-term direction",draft.nearTerm],["Financial basis",fa?.accounting?.basis],["Working capital",fa?.budget ? `$${((Number(fa.budget.cash)||0)+(Number(fa.budget.line)||0)-(Number(fa.budget.committed)||0)-(Number(fa.budget.debt)||0)).toLocaleString()}` : ""]].map(([label,value])=><div key={label} style={{ padding:14, background:value?T.bgAlt:"#f2f4f6", borderRadius:8, color:value?T.navy:T.fgS }}><div style={{ fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.05em", marginBottom:5 }}>{label}</div><div style={{ fontSize:14 }}>{value||"Not updated yet"}</div></div>)}</div><p style={{ color:T.fgS, fontSize:12.5, lineHeight:1.5, marginBottom:0 }}>Financial values update from Financial Analysis as records, budgets, and working capital assumptions are completed.</p></div></div><div style={cardStyle({ background:T.blueL, borderColor:"#c8d9e8", marginTop:16 })}><strong>Save profile for Eagle Eye and MFP modules</strong><p style={{ margin:"5px 0 13px", color:T.fgM, fontSize:13, lineHeight:1.5 }}>Saving makes the profile available to Eagle Eye Intelligence, Financial Analysis, Revenue Diversification, and Farm Risk.</p><button type="button" onClick={() => { save(); goFA(1); }} style={btnStyle("primary")}>Save profile and continue to Financial Analysis →</button></div></div>;
+  return <div>{!embedded && <Head eyebrow="Strategic Vision · Profile and SWOT" title="Farm profile and SWOT" sub="This section combines the farm profile, JSON import, and vision-derived SWOT. It stays intentionally empty until the first two vision steps or an uploaded profile provide content." />}<div style={{ display:"flex", gap:24, alignItems:"flex-end", borderBottom:`1px solid ${T.border}`, marginBottom:24 }}><button type="button" onClick={()=>setProfileTab("profile")} style={{ background:"none", border:0, borderBottom:`3px solid ${profileTab==="profile"?T.blue:"transparent"}`, padding:"0 2px 12px", color:profileTab==="profile"?T.blue:T.fgS, fontWeight:700, cursor:"pointer" }}>Farm Profile</button><button type="button" onClick={()=>setProfileTab("swot")} style={{ background:"none", border:0, borderBottom:`3px solid ${profileTab==="swot"?T.blue:"transparent"}`, padding:"0 2px 12px", color:profileTab==="swot"?T.blue:T.fgS, fontWeight:700, cursor:"pointer" }}>Farm SWOT</button><button type="button" onClick={()=>setProfileTab("glance")} style={{ background:"none", border:0, borderBottom:`3px solid ${profileTab==="glance"?T.blue:"transparent"}`, padding:"0 2px 12px", color:profileTab==="glance"?T.blue:T.fgS, fontWeight:700, cursor:"pointer" }}>Business at a glance</button></div><div style={{ display:profileTab==="profile"?"block":"none" }}><div style={cardStyle({ borderTop:`4px solid ${T.blue}`, display:"none" })}><div style={cardLblStyle()}>Bring in an existing profile</div><p style={{ color:T.fgM, fontSize:13.5, lineHeight:1.5, marginTop:0 }}>Upload a Maximum Farm Potential JSON export to prefill these fields. The import stays in this working session until you save it.</p><input type="file" accept=".json,application/json" onChange={importJSON} /></div><div style={cardStyle()}><div style={cardLblStyle()}>Farm profile</div>{field("Farm name","name","e.g., Jensen Family Farms")}{field("Location","location","State and county")}{field("Size and production mix","productionMix","Acres, livestock, and primary enterprises",true)}{field("Business ventures beyond production","ventures","Services, shops, leases, or other ventures",true)}{field("Near-term objective","nearTerm","What should improve in the next 1–3 years?",true)}{field("Long-term direction","longTerm","Where is the farm headed?",true)}{field("Core values","values","What will this operation not trade away?",true)}{field("Core competencies","coreCompetency","What does this operation do well, even if a good neighbor could do it too?",true)}{field("Competitive advantage","advantage","What makes this operation difficult to copy?",true)}</div>{(profile||{}).strategicVision && <div style={cardStyle({ borderTop:`4px solid ${T.moss}` })}><div style={cardLblStyle()}>Standing Strategic Vision</div><div style={{ fontSize:12.5, color:T.fgS, marginBottom:10 }}>Saved {profile.strategicVision.updated} from the Document stage.</div>{profile.strategicVision.statement && <div style={{ borderLeft:`3px solid ${T.amber}`, paddingLeft:12, marginBottom:14, fontSize:15, fontWeight:600, color:T.navy, lineHeight:1.45 }}>{profile.strategicVision.statement}</div>}{(profile.strategicVision.sections||[]).filter(s=>s.text).map(s=><div key={s.key} style={{ marginBottom:10 }}><div style={{ fontSize:11, fontWeight:700, color:T.fgS, textTransform:"uppercase", letterSpacing:"0.05em", marginBottom:2 }}>{s.label}</div><div style={{ fontSize:13.5, color:T.fg, lineHeight:1.55, whiteSpace:"pre-wrap" }}>{s.text}</div></div>)}{(profile.visionShares||[]).length>0 && <div style={{ fontSize:12.5, color:T.fgM, marginTop:6 }}>Shared with: {profile.visionShares.map(s=>`${s.person?`${s.person} (${s.role})`:s.role}, ${s.date}`).join(" · ")}</div>}</div>}</div><div style={{ display:profileTab==="swot"?"block":"none" }}><div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(250px,1fr))", gap:14 }}>{box("Strengths",hasVisionInputs?swot.strengths:"",T.green)}{box("Weaknesses / trade-offs",hasVisionInputs?swot.weaknesses:"",T.amber)}{box("Opportunities",hasVisionInputs?swot.opportunities:"",T.blue)}{box("Threats / conditions",hasVisionInputs?swot.threats:"",T.red)}</div></div><div style={{ display:profileTab==="glance"?"block":"none" }}><div style={cardStyle()}><div style={cardLblStyle()}>Business at a glance</div><div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))", gap:12 }}>{[["Farm name",draft.name],["Location",draft.location],["Production mix",draft.productionMix],["Near-term direction",draft.nearTerm],["Financial basis",fa?.accounting?.basis],["Working capital",fa?.budget ? `$${((Number(fa.budget.cash)||0)+(Number(fa.budget.line)||0)-(Number(fa.budget.committed)||0)-(Number(fa.budget.debt)||0)).toLocaleString()}` : ""]].map(([label,value])=><div key={label} style={{ padding:14, background:value?T.bgAlt:"#f2f4f6", borderRadius:8, color:value?T.navy:T.fgS }}><div style={{ fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.05em", marginBottom:5 }}>{label}</div><div style={{ fontSize:14 }}>{value||"Not updated yet"}</div></div>)}</div><p style={{ color:T.fgS, fontSize:12.5, lineHeight:1.5, marginBottom:0 }}>Financial values update from Financial Analysis as records, budgets, and working capital assumptions are completed.</p></div></div><div style={cardStyle({ background:T.blueL, borderColor:"#c8d9e8", marginTop:16 })}><strong>Save profile for Eagle Eye and MFP modules</strong><p style={{ margin:"5px 0 13px", color:T.fgM, fontSize:13, lineHeight:1.5 }}>Saving makes the profile available to Eagle Eye Intelligence, Financial Analysis, Revenue Diversification, and Farm Risk.</p><button type="button" onClick={() => { save(); goFA(1); }} style={btnStyle("primary")}>Save profile and continue to Financial Analysis →</button></div></div>;
+}
+
+// ── Strategic vision statement (additive card on the Document stage) ─────────
+// Saves to vis.statement only. Templates work with no AI; the AI route only
+// smooths wording and its output goes through the same checks.
+function VisStatement({ vis, setVis, profile, goProfile }) {
+  const inp = statementInputs(vis, profile, visVerdictOf);
+  const missing = statementReadiness(inp);
+  const st = vis.statement || null;
+  const text = st?.text || "";
+  const [aiOptions, setAiOptions] = useState([]);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiNote, setAiNote] = useState("");
+  const { errors, warnings } = text.trim() ? checkStatement(text, inp) : { errors:[], warnings:[] };
+  const wc = wordCount(text);
+
+  const choose = (emphasis, source, optText) => setVis({ statement:{ text:optText, emphasis, source, approved:false, approvedDate:null } });
+  const edit = (value) => setVis({ statement:{ text:value, emphasis:st?.emphasis || null, source:st?.source || "own", approved:false, approvedDate:null } });
+  const approve = (on) => setVis({ statement:{ ...st, approved:on, approvedDate:on ? new Date().toLocaleDateString("en-US", { year:"numeric", month:"short", day:"numeric" }) : null } });
+
+  const polish = async () => {
+    setAiBusy(true); setAiNote("");
+    try {
+      const response = await fetch(apiUrl("/api/vision-statement"), { method:"POST", credentials:"include", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(modelPayload(inp)) });
+      const data = response.ok ? await response.json() : null;
+      if (data?.source === "ai" && data.statements?.length) setAiOptions(data.statements);
+      else setAiNote("AI polish isn't available right now. Your template options still work.");
+    } catch {
+      setAiNote("AI polish isn't available right now. Your template options still work.");
+    } finally { setAiBusy(false); }
+  };
+
+  const goTo = (stage) => (stage === "Farm Profile" ? goProfile?.() : setVis({ stage }));
+  const optCard = (key, label, emphasis, source, optText) => {
+    const on = st?.source === source && st?.emphasis === emphasis && st?.text === optText;
+    return (
+      <button key={key} type="button" onClick={() => choose(emphasis, source, optText)} aria-pressed={on} style={{ textAlign:"left", font:"inherit", cursor:"pointer", background:on ? T.greenL : "#fff", border:`1px solid ${on ? T.moss : T.border}`, borderLeft:`3px solid ${on ? T.moss : T.border}`, borderRadius:10, padding:"12px 14px", display:"block", width:"100%" }}>
+        <div style={{ fontSize:11, letterSpacing:"0.1em", textTransform:"uppercase", color:T.fgS, marginBottom:5 }}>{label}</div>
+        <div style={{ fontSize:14.5, color:T.fg, lineHeight:1.5 }}>{optText}</div>
+      </button>
+    );
+  };
+  const ownOn = st?.source === "own";
+
+  return (
+    <div style={cardStyle({ borderTop:`4px solid ${T.amber}` })}>
+      <div style={cardLblStyle()}>Your strategic vision statement</div>
+      <p style={{ fontSize:13.5, color:T.fgM, lineHeight:1.6, marginTop:0 }}>One sentence, built from your own words, that opens the document. Choose an option or write your own, then approve it.</p>
+
+      {missing.length > 0 ? (
+        <>
+          <Flag type="warn">To build your statement we still need: {missing.map(m => m.what).join(", ")}.</Flag>
+          <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+            {missing.map(m => <button key={m.what} type="button" onClick={() => goTo(m.stage)} style={{ ...btnStyle("outline"), fontSize:12, padding:"6px 14px" }}>{m.what} →</button>)}
+          </div>
+        </>
+      ) : (
+        <>
+          <div style={{ display:"grid", gap:10, marginBottom:12 }}>
+            {templateStatements(inp).map(o => optCard(`t-${o.emphasis}`, o.emphasis, o.emphasis, "template", o.text))}
+            {aiOptions.map(o => optCard(`a-${o.emphasis}`, `AI-smoothed · ${o.emphasis}`, o.emphasis, "ai", o.text))}
+            <button type="button" onClick={() => setVis({ statement:{ text:st?.source === "own" ? text : "", emphasis:null, source:"own", approved:false, approvedDate:null } })} aria-pressed={ownOn} style={{ textAlign:"left", font:"inherit", cursor:"pointer", background:ownOn ? T.greenL : "#fff", border:`1px solid ${ownOn ? T.moss : T.border}`, borderRadius:10, padding:"12px 14px" }}>
+              <div style={{ fontSize:11, letterSpacing:"0.1em", textTransform:"uppercase", color:T.fgS }}>Write my own</div>
+            </button>
+          </div>
+          <div style={{ display:"flex", alignItems:"center", gap:12, flexWrap:"wrap", marginBottom:12 }}>
+            <button type="button" onClick={polish} disabled={aiBusy} style={{ ...btnStyle("outline"), fontSize:12, padding:"6px 14px", opacity:aiBusy ? 0.6 : 1 }}>{aiBusy ? "Smoothing…" : "Smooth the wording (AI)"}</button>
+            {aiNote && <span style={{ fontSize:12.5, color:T.fgM }}>{aiNote}</span>}
+          </div>
+
+          {st && (
+            <>
+              <label style={{ ...labelStyle, marginBottom:0 }}>Your statement (edit freely)
+                <textarea value={text} onChange={e => edit(e.target.value)} style={inputStyle({ minHeight:84, marginTop:6, fontSize:15, lineHeight:1.6 })} />
+              </label>
+              <div style={{ fontSize:12, marginTop:5, marginBottom:10, color:wc > MAX_STATEMENT_WORDS ? T.red : T.fgS }}>{wc} / {MAX_STATEMENT_WORDS} words</div>
+              {errors.map((m, i) => <Flag key={`e${i}`} type="danger">{m}</Flag>)}
+              {warnings.map((m, i) => <Flag key={`w${i}`} type="warn">{m}</Flag>)}
+              <label style={{ display:"flex", alignItems:"center", gap:8, fontSize:13.5, color:T.fgM, cursor:errors.length || !text.trim() ? "not-allowed" : "pointer", marginTop:6 }}>
+                <input type="checkbox" checked={!!st.approved && errors.length === 0} disabled={errors.length > 0 || !text.trim()} onChange={e => approve(e.target.checked)} />
+                Approve this statement
+              </label>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+// Real file downloads of the document. The PDF and Word libraries load on click.
+const VIS_DOC_COLORS = { navy:T.navy, moss:T.moss, gold:T.amber, fg:T.fg, muted:T.fgS, border:T.border, red:T.red };
+function VisDownloads({ vis, profile }) {
+  const [scope, setScope] = useState({ pdf:"shareable", docx:"shareable" });
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const run = async (fmt) => {
+    setBusy(fmt); setErr("");
+    try {
+      const mod = await import("./vision-download.js");
+      const model = mod.buildDocModel({ vis, profile, sections:VIS_PLAN_SECTIONS, mode:scope[fmt], verdictOf:visVerdictOf });
+      await (fmt === "pdf" ? mod.downloadPdf : mod.downloadDocx)(model, VIS_DOC_COLORS);
+    } catch (e) {
+      console.error("[mfp] vision download failed", e);
+      setErr("The file could not be built. Please try again.");
+    } finally { setBusy(""); }
+  };
+  const group = (fmt, label) => (
+    <div style={{ display:"flex", gap:8, alignItems:"center", flexWrap:"wrap" }}>
+      <select aria-label={`${label} version`} value={scope[fmt]} onChange={e => setScope(s => ({ ...s, [fmt]:e.target.value }))} style={inputStyle({ width:"auto", padding:"6px 10px", fontSize:12.5 })}>
+        <option value="shareable">Shareable (approved only)</option>
+        <option value="full">Full (private)</option>
+      </select>
+      <button type="button" onClick={() => run(fmt)} disabled={!!busy} style={{ ...btnStyle("outline"), fontSize:12, padding:"6px 14px", opacity:busy ? 0.6 : 1 }}>{busy === fmt ? "Building…" : `Download ${label}`}</button>
+    </div>
+  );
+  return (
+    <div style={{ marginBottom:18 }}>
+      <div style={{ display:"flex", gap:20, flexWrap:"wrap" }}>{group("pdf", "PDF")}{group("docx", "Word")}</div>
+      {err && <div style={{ marginTop:8 }}><Flag type="danger">{err}</Flag></div>}
+    </div>
+  );
 }
 
 // ── Vision 9 — The document ─────────────────────────────────────────────────
@@ -6867,8 +7083,9 @@ function VIS_PROFILE({ vis, profile, setProfile, goFA, fa, embedded = false }) {
 // record: demoted claims, person-dependent advantages, cost-test answers and the
 // who-holds-this ratings never appear here. Publishing a document that names a
 // key-person risk to the team is the failure mode this split exists to prevent.
-function VIS8({ vis, profile, setProfile }) {
+function VIS8({ vis, setVis, profile, setProfile, goProfile }) {
   const [form, setForm] = useState("full");
+  const stmtText = vis.statement?.approved && (vis.statement.text || "").trim() ? vis.statement.text.trim() : "";
   const pub = vis.published || {};
   const approved = vis.approved || {};
   const rules = (vis.rules || []).filter(r => r.statement && r.statement.trim());
@@ -6905,6 +7122,8 @@ function VIS8({ vis, profile, setProfile }) {
     <div>
       <Head eyebrow={visEyebrow(10)} title="The document" sub="Your approved sections, assembled automatically into a strategic plan you can share. Sorting notes, trade-offs, and other working material stay in your private record." />
 
+      <VisStatement vis={vis} setVis={setVis} profile={profile} goProfile={goProfile} />
+
       <div style={{ display:"flex", gap:8, alignItems:"center", borderBottom:`1px solid ${T.border}`, marginBottom:18, flexWrap:"wrap" }}>
         {[["full","Strategic plan"],["short","Short form"]].map(([k,lab]) => {
           const on = form === k;
@@ -6912,6 +7131,7 @@ function VIS8({ vis, profile, setProfile }) {
         })}
         <button onClick={()=>window.print()} style={{ ...btnStyle("outline"), fontSize:12, padding:"6px 14px", marginLeft:"auto" }}>Print or save as PDF</button>
       </div>
+      <VisDownloads vis={vis} profile={profile} />
 
       {(held.length > 0 || personDep.length > 0) && (
         <Flag type="info">
@@ -6929,6 +7149,8 @@ function VIS8({ vis, profile, setProfile }) {
             <div style={{ fontSize:23, fontWeight:600, color:T.navy, lineHeight:1.25 }}>{farmName || "Our farm"}</div>
             {vis.reviewCadence && <div style={{ fontSize:12, color:T.fgS, marginTop:5 }}>Next review: {vis.reviewCadence}</div>}
           </div>
+
+          {stmtText && <div style={{ borderLeft:`4px solid ${T.amber}`, paddingLeft:16, marginBottom:26, fontSize:20, fontWeight:600, color:T.navy, lineHeight:1.4 }}>{stmtText}</div>}
 
           {live.map(s => (
             <div key={s.k} style={{ marginBottom:24 }}>
@@ -6968,6 +7190,7 @@ function VIS8({ vis, profile, setProfile }) {
         <>
           <div style={cardStyle({ padding:"30px 34px" })}>
             <div style={{ fontSize:10.5, letterSpacing:"0.15em", textTransform:"uppercase", color:T.fgS, marginBottom:16 }}>{farmName || "How we operate"}</div>
+            {stmtText && <div style={{ fontSize:19, color:T.navy, fontWeight:600, lineHeight:1.4, marginBottom:18, paddingLeft:14, borderLeft:`3px solid ${T.amber}` }}>{stmtText}</div>}
             {live.filter(s => s.k !== "wontDo").map(s => {
               const line = firstLine(pub[s.k]);
               if (!line) return null;
@@ -6993,7 +7216,7 @@ function VIS8({ vis, profile, setProfile }) {
 
       <Flag type="info">Next: the Rollout guide helps you plan how to introduce this plan to family, employees, successors, and advisors, and when to revisit it.</Flag>
 
-      <VisionShare live={live} pub={pub} rules={rules} profile={profile} setProfile={setProfile} />
+      <VisionShare live={live} pub={pub} rules={rules} statement={stmtText || undefined} profile={profile} setProfile={setProfile} />
     </div>
   );
 }
@@ -7002,7 +7225,7 @@ function VIS8({ vis, profile, setProfile }) {
 // shared with. The profile is the farm's home record, so a share lands there
 // rather than only in a printed PDF.
 const VIS_SHARE_ROLES = ["Banker or lender", "Insurer", "Accountant", "Attorney", "Family member", "Other"];
-function VisionShare({ live, pub, rules, profile, setProfile }) {
+function VisionShare({ live, pub, rules, statement, profile, setProfile }) {
   const [role, setRole] = useState(VIS_SHARE_ROLES[0]);
   const [customRole, setCustomRole] = useState("");
   const [person, setPerson] = useState("");
@@ -7013,7 +7236,7 @@ function VisionShare({ live, pub, rules, profile, setProfile }) {
   const share = () => {
     if (!canShare) return;
     const when = new Date().toLocaleDateString("en-US", { year:"numeric", month:"short", day:"numeric" });
-    const document = { sections: live.map(s => ({ key:s.k, label:s.label, text:(pub[s.k]||"").trim() })), rules: rules.map(r => r.statement.trim()), updated: when };
+    const document = { sections: live.map(s => ({ key:s.k, label:s.label, text:(pub[s.k]||"").trim() })), rules: rules.map(r => r.statement.trim()), statement, updated: when };
     const entry = { id:"share-"+Date.now(), role:label, person:person.trim(), date:when };
     setProfile(s => ({ ...s, strategicVision: document, visionShares: [...((s||{}).visionShares||[]), entry] }));
     setSaved(`Saved to the farm profile and recorded as shared with ${person.trim() ? `${person.trim()} (${label})` : label}.`);
@@ -7073,7 +7296,7 @@ const buildRecord = (s) => ({
   schema: MFP_SCHEMA,
   savedAt: new Date().toISOString(),
   module: s.module,
-  profile: s.profile, fa: s.fa, rd: s.rd, risk: s.risk, leg: s.leg, vis: s.vis,
+  profile: s.profile, fa: s.fa, rd: s.rd, risk: s.risk, leg: s.leg, vis: s.vis, ts: s.ts, ae: s.ae,
 });
 
 // ownerId ties this browser's copy to the account that wrote it, so the next
@@ -7115,11 +7338,11 @@ const recordId = () => {
   } catch (e) { return `session-${Date.now().toString(36)}`; }
 };
 
-const FA_DEFAULT = { stage:1, accounting:{}, enterprises:[], goals:{}, wholeFarm:{}, ratioVals:{}, s3vals:{}, s4bench:{}, s5:{}, actionChecked:{} };
+const FA_DEFAULT = { stage:1, accounting:{}, enterprises:[], goals:{}, wholeFarm:{}, ratioVals:{}, s3vals:{}, s4bench:{}, s5:{}, actionChecked:{}, records:null };
 const RD_DEFAULT = { stage:1, data:{} };
 const RISK_DEFAULT = { stage:1, answers:{} };
 const LEG_DEFAULT = { stage:1, data:{}, succ:{}, role:"senior" };
-const VIS_DEFAULT = { stage:1, items:[], rules:[], holders:{}, published:{}, approved:{} };
+const VIS_DEFAULT = { stage:1, items:[], rules:[], holders:{}, published:{}, approved:{}, statement:null };
 
 // Records saved before a module's stage list changed can point past the last
 // stage (FA went from 7 stages to 6), which would leave the page with nothing
@@ -7138,7 +7361,7 @@ const mergeModule = (saved, defaults, total) => {
   merged.stage = clampStage(merged.stage, total);
   return merged;
 };
-const KNOWN_MODULES = ["profile", "vision", "eagle-eye", "fa", "rd", "legacy", "risk"];
+const KNOWN_MODULES = ["profile", "vision", "eagle-eye", "fa", "rd", "legacy", "risk", "ts", "ae"];
 const normalizeRecord = (rec) => {
   const r = rec && typeof rec === "object" ? rec : {};
   const legRole = r.leg?.role === "successor" ? "successor" : "senior";
@@ -7150,6 +7373,8 @@ const normalizeRecord = (rec) => {
     risk: mergeModule(r.risk, RISK_DEFAULT, RISK_STAGES.length),
     leg: mergeModule(r.leg, LEG_DEFAULT, (legRole === "successor" ? SUCC_STAGES : LEG_STAGES).length),
     vis: mergeModule(r.vis, VIS_DEFAULT, VIS_STAGES.length),
+    ts: mergeModule(r.ts, TS_DEFAULT, TS_STAGES.length),
+    ae: mergeModule(r.ae, AE_DEFAULT, AE_STAGES.length),
     module: KNOWN_MODULES.includes(r.module) ? r.module : undefined,
   };
 };
@@ -7159,7 +7384,7 @@ const validateRecord = (p) => {
   if (!p || typeof p !== "object") return "That file is not a readable farm record.";
   if (typeof p.schema !== "number") return "That file is missing its version marker, so it is probably not an MFP record.";
   if (p.schema > MFP_SCHEMA) return "That record was saved by a newer version of MFP than this one. Update first, then import.";
-  const known = ["profile","fa","rd","risk","leg","vis"];
+  const known = ["profile","fa","rd","risk","leg","vis","ts","ae"];
   if (!known.some(k => p[k] && typeof p[k] === "object")) return "That record has no module data in it.";
   return null;
 };
@@ -7415,6 +7640,7 @@ const GENERIC_FARM_FINANCIALS = {
   beginAssets:"2850000", beginLiab:"1240000", endAssets:"2960000", endLiab:"1195000",
   livingWithdrawals:"68000", incomeTaxes:"34000",
 };
+configureRecords({ generic: GENERIC_FARM_FINANCIALS, convReady, nfiOf: (f) => faRatiosOf(f).nfi });
 
 const VisionInlineVisual = ({ stageLabel }) => <div style={{ margin:"4px 0 26px", borderRadius:16, overflow:"hidden", border:`1px solid ${T.div}`, background:T.bgAlt }}><img src="/strategic-vision-roadmap.png" alt="View from a family office window over a diversified farm enterprise with crops, livestock, trucking, a farm store, and construction yard" style={{ display:"block", width:"100%", height:"auto", aspectRatio:"6 / 1", maxHeight:240, objectFit:"cover", objectPosition:"center 58%" }} /><div style={{ display:"flex", justifyContent:"space-between", gap:10, padding:"10px 14px", color:T.fgS, fontSize:11.5 }}><span>{stageLabel}</span><span style={{ color:T.green, fontWeight:700 }}>Vision in progress</span></div></div>;
 
@@ -7435,9 +7661,23 @@ export default function App() {
   const [fa, setFA] = useState({ stage:1, accounting:{}, enterprises:[], goals:{}, wholeFarm:{}, ratioVals:{}, s3vals:{ ...GENERIC_FARM_FINANCIALS }, s4bench:{}, s5:{}, actionChecked:{} });
   const [rd, setRD] = useState({ stage:1, data:{} });
   const [risk, setRisk] = useState({ stage:1, answers:{} });
+  const [ts, setTs] = useState(TS_DEFAULT);
+  const [ae, setAe] = useState(AE_DEFAULT);
   const [leg, setLeg] = useState({ stage:1, data:{}, succ:{}, role:"senior" });
   const [vis, setVisState] = useState({ stage:1, items:[], rules:[], holders:{}, published:{}, approved:{} });
   const setVis = (patch) => setVisState(s => ({ ...s, ...(typeof patch === "function" ? patch(s) : patch) }));
+  // One Adoption and Efficiency reading shared by the screen, its contract and Risk Ready.
+  const adoptionInputs = useMemo(() => {
+    const team = resolveTeam(ts, profile);
+    const financial = financialContract(fa, { totalStages: FA_STAGES.length });
+    return {
+      profile, financial,
+      efficiency: aeEfficiencyOf(fa, rd.data),
+      vision: visionContract(vis, { totalStages: VIS_STAGES.length, verdictOf: visVerdictOf }),
+      team: teamContract(team, { totalStages: TS_STAGES.length, tracks: trackScores(team) }),
+    };
+  }, [ts, profile, fa, rd, vis]);
+  const adoptionView = useMemo(() => adoptionState(ae, adoptionInputs), [ae, adoptionInputs]);
   const { data: session, isPending: sessionPending } = useSession();
   const accountId = session?.user?.id || null;
   // The account record is loaded once per sign-in before anything is pushed,
@@ -7501,7 +7741,7 @@ export default function App() {
     // browser's copy is never stamped with the wrong owner.
     if (!restored || sessionPending || (accountId && accountReadyFor !== accountId)) return;
     const t = setTimeout(async () => {
-      const record = { module, profile, fa, rd, risk, leg, vis };
+      const record = { module, profile, fa, rd, risk, leg, vis, ts, ae };
       if (storageOk) {
         const r = saveRecord(record, accountId);
         if (r.ok) setSavedAt(new Date().toISOString());
@@ -7510,6 +7750,8 @@ export default function App() {
       const outputs = {
         vision: visionContract(vis, { totalStages: VIS_STAGES.length, verdictOf: visVerdictOf }),
         financial: financialContract(fa, { totalStages: FA_STAGES.length }),
+        team: (() => { const team = resolveTeam(ts, profile); return teamContract(team, { totalStages: TS_STAGES.length, tracks: trackScores(team) }); })(),
+        adoption: adoptionContract(adoptionView.ae, { totalStages: AE_STAGES.length, results: adoptionView.results }),
       };
       const unlockedOutputs = Object.fromEntries(Object.entries(outputs).filter(([product]) => hasAccess(entitlements, product)));
       setSyncState("saving");
@@ -7520,7 +7762,7 @@ export default function App() {
       setSyncState(recordOk && contractsOk ? "saved" : "error");
     }, 800);
     return () => clearTimeout(t);
-  }, [restored, storageOk, sessionPending, accountId, accountReadyFor, entitlements, module, profile, fa, rd, risk, leg, vis]);
+  }, [restored, storageOk, sessionPending, accountId, accountReadyFor, entitlements, module, profile, fa, rd, risk, leg, vis, ts, ae, adoptionView]);
 
   const applyRecord = (raw) => {
     const rec = normalizeRecord(raw);
@@ -7528,6 +7770,8 @@ export default function App() {
     setFA(rec.fa);
     setRD(rec.rd);
     setRisk(rec.risk);
+    setTs(rec.ts);
+    setAe(rec.ae);
     setLeg(rec.leg);
     setVisState(rec.vis ? { ...rec.vis, stage:Math.min(rec.vis.stage || 1, VIS_STAGES.length) } : rec.vis);
     if (rec.module && !HOME_MODULE && !LINKED_MODULE && !externalUrlFor(rec.module)) setModuleState(rec.module);
@@ -7542,25 +7786,37 @@ export default function App() {
   const setSucc = (patch) => setLeg(s => ({ ...s, succ:{ ...(s.succ||{}), ...patch } }));
   const setLegRole = (r) => setLeg(s => ({ ...s, role:r, stage:1 }));
   // Risk Ready keeps its own step state inside `risk.plan`; the shell only needs its progress.
-  const riskProg = useMemo(() => planProgress(resolvePlan(risk, profile, fa)), [risk, profile, fa]);
+  const teamForRisk = useMemo(() => { const team = resolveTeam(ts, profile); return teamContract(team, { totalStages: TS_STAGES.length, tracks: trackScores(team) }); }, [ts, profile]);
+  const adoptionForRisk = useMemo(() => adoptionContract(adoptionView.ae, { totalStages: AE_STAGES.length, results: adoptionView.results }).data, [adoptionView]);
+  const riskProg = useMemo(() => planProgress(resolvePlan(risk, profile, fa, teamForRisk, adoptionForRisk)), [risk, profile, fa, teamForRisk, adoptionForRisk]);
 
   const setRData = (fn) => setRD(s => ({ ...s, data: fn(s.data||{}) }));
-  const goFA = (n) => { setModule("fa"); setFA(s => ({ ...s, stage:n })); };
+  const goFA = (n) => { setModule("fa"); setFA(s => ({ ...s, stage:n, records: s.records ? { ...s.records, returnTo:null, focus:null } : s.records })); };
+  const goRecords = () => { setModule("fa"); setFA(s => openRecords(s, recordsNextStep(s)?.id || null)); };
   const goRD = (n) => { setModule("rd"); setRD(s => ({ ...s, stage:n })); };
   const goRisk = (n) => { setModule("risk"); setRisk(s => ({ ...s, stage:n })); };
   const goLegacy = (n) => { setModule("legacy"); setLeg(s => ({ ...s, stage:n })); };
+  const goTeam = (n) => { setModule("ts"); setTs(s => ({ ...s, stage:n })); };
+  const goAdoption = (n) => { setModule("ae"); setAe(s => ({ ...s, stage:n })); };
+  const setOwnersThreshold = (v) => setTs(s => ({ ...s, thresholds:{ ...(s.thresholds||{}), ownersThreshold:String(v) } }));
   const goVision = (n) => { setModule("vision"); setVisState(s => ({ ...s, stage:n })); };
   const setLegData = (patch) => setLeg(s => ({ ...s, data:{ ...(s.data||{}), ...patch } }));
 
-  const isFA = module === "fa", isRD = module === "rd", isRisk = module === "risk", isProfile = module === "profile", isLeg = module === "legacy", isVis = module === "vision", isEagleEye = module === "eagle-eye";
+  const isFA = module === "fa", isRD = module === "rd", isRisk = module === "risk", isProfile = module === "profile", isLeg = module === "legacy", isVis = module === "vision", isEagleEye = module === "eagle-eye", isTs = module === "ts", isAe = module === "ae";
+  const tsTotal = TS_STAGES.length;
+  const aeTotal = AE_STAGES.length;
+  const aeStage = Math.min(Math.max(1, ae.stage || 1), aeTotal);
+  const aePct = Math.round(aeStage / aeTotal * 100);
   const faTotal = FA_STAGES.length, rdTotal = RD_STAGES.length, riskTotal = RISK_STAGES.length;
   const visTotal = VIS_STAGES.length;
   const legRole = leg.role || "senior";
   const legStageDefs = legRole === "successor" ? SUCC_STAGES : LEG_STAGES;
   const legTotal = legStageDefs.length;
-  const stage = isFA ? fa.stage : isRD ? rd.stage : isLeg ? leg.stage : isVis ? vis.stage : riskProg.step + 1;
-  const total = isFA ? faTotal : isRD ? rdTotal : isLeg ? legTotal : isVis ? visTotal : riskTotal;
-  const stageDefs = isFA ? FA_STAGES : isRD ? RD_STAGES : isLeg ? legStageDefs : isVis ? VIS_STAGES : RISK_STAGES;
+  const tsStage = Math.min(Math.max(1, ts.stage || 1), tsTotal);
+  const tsPct = Math.round(tsStage / tsTotal * 100);
+  const stage = isAe ? aeStage : isTs ? tsStage : isFA ? fa.stage : isRD ? rd.stage : isLeg ? leg.stage : isVis ? vis.stage : riskProg.step + 1;
+  const total = isAe ? aeTotal : isTs ? tsTotal : isFA ? faTotal : isRD ? rdTotal : isLeg ? legTotal : isVis ? visTotal : riskTotal;
+  const stageDefs = isAe ? AE_STAGES : isTs ? TS_STAGES : isFA ? FA_STAGES : isRD ? RD_STAGES : isLeg ? legStageDefs : isVis ? VIS_STAGES : RISK_STAGES;
   const faPct = Math.round(Math.min(fa.stage,faTotal)/faTotal*100);
   const rdPct = Math.round(Math.min(rd.stage,rdTotal)/rdTotal*100);
   const riskPct = riskProg.pct;
@@ -7568,9 +7824,9 @@ export default function App() {
   const profilePct = Math.round((PROFILE_FIELDS.filter(f=>(profile[f]||"").trim()).length / PROFILE_FIELDS.length) * 100);
   const legPct = Math.round(Math.min(leg.stage,legTotal)/legTotal*100);
   const visPct = Math.round(Math.min(vis.stage,visTotal)/visTotal*100);
-  const pct = isFA ? faPct : isRD ? rdPct : isLeg ? legPct : isVis ? visPct : riskPct;
+  const pct = isAe ? aePct : isTs ? tsPct : isFA ? faPct : isRD ? rdPct : isLeg ? legPct : isVis ? visPct : riskPct;
   const rdUnlocked = vis.stage >= visTotal && fa.stage >= faTotal;
-  const PRODUCT_OF_MODULE = { fa:"financial", rd:"revenue", risk:"risk", legacy:"legacy", "eagle-eye":"eagle-eye" };
+  const PRODUCT_OF_MODULE = { fa:"financial", rd:"revenue", risk:"risk", legacy:"legacy", "eagle-eye":"eagle-eye", ts:"team", ae:"adoption" };
   const isLocked = (product) => !hasAccess(entitlements, product);
   const moduleProduct = PRODUCT_OF_MODULE[module];
   const moduleLocked = !!moduleProduct && isLocked(moduleProduct);
@@ -7592,7 +7848,9 @@ export default function App() {
   const faTier = faTierOf(fa);
   const faSumEnt = [...new Set(fa.enterprises)].map(e=>ENT[e]&&ENT[e].label).filter(Boolean).join(", ") || "No enterprise selected";
 
-  const chips = isFA ? fa.enterprises.map(e => ({ label: ENT[e]?ENT[e].label:e }))
+  const chips = isAe ? [{ label:`Score ${adoptionView.score.total.toFixed(1)} / 5` }, { label:`${{ full:"Full", preliminary:"Preliminary", qualitative:"Qualitative" }[adoptionView.path]} path` }]
+    : isTs ? (() => { const t = trackScores(resolveTeam(ts, profile)); return [{ label:`Structure ${t.structure} / 5` }, { label:`Workforce ${t.workforce} / 5` }]; })()
+    : isFA ? fa.enterprises.map(e => ({ label: ENT[e]?ENT[e].label:e }))
     : isRD ? (rd.data.selectedOpps||[]).slice(0,3).map(id => { const o=OPPS.find(x=>x.id===id); return { label:o?o.label:id }; })
     : isVis ? [{ label: visStats(vis).tested > 0 ? `${visStats(vis).real} ${visStats(vis).real===1?"advantage":"advantages"} · ${visStats(vis).tableStakes} ${visStats(vis).tableStakes===1?"competency":"competencies"}` : `${visStats(vis).total} claims` }]
     : isLeg ? (legRole === "successor"
@@ -7603,7 +7861,7 @@ export default function App() {
     : [{ label:`${riskProg.done} of ${riskProg.total} steps done` }];
 
   let backLabel = "← Back"; let backDisabled = (isRisk && risk.stage===1) || (isLeg && leg.stage===1) || (isVis && vis.stage===1);
-  const onBack = () => { if (isVis) { if (vis.stage>1) goVision(vis.stage-1); else setModule("profile"); } else if (isFA) { if (fa.stage>1) goFA(fa.stage-1); else goVision(visTotal); } else if (isRD) { if (rd.stage>1) goRD(rd.stage-1); else goFA(FA_STAGES.length); } else if (isLeg) { if (leg.stage>1) goLegacy(leg.stage-1); else goRD(rdTotal); } else if (isRisk) { if (risk.stage>1) goRisk(risk.stage-1); else goLegacy(legTotal); } };
+  const onBack = () => { if (isAe) { if (aeStage>1) goAdoption(aeStage-1); else setModule("profile"); return; } if (isTs) { if (tsStage>1) goTeam(tsStage-1); else setModule("profile"); return; } if (isVis) { if (vis.stage>1) goVision(vis.stage-1); else setModule("profile"); } else if (isFA) { if (fa.stage>1) goFA(fa.stage-1); else goVision(visTotal); } else if (isRD) { if (rd.stage>1) goRD(rd.stage-1); else goFA(FA_STAGES.length); } else if (isLeg) { if (leg.stage>1) goLegacy(leg.stage-1); else goRD(rdTotal); } else if (isRisk) { if (risk.stage>1) goRisk(risk.stage-1); else goLegacy(legTotal); } };
   if (isVis && vis.stage===1) backLabel = "← Start";
   if (isFA && fa.stage===1) backLabel = "← Strategic Vision";
   if (isRD && rd.stage===1) backLabel = "← Financial Analysis";
@@ -7613,6 +7871,8 @@ export default function App() {
   let nextLabel = "Continue →";
   const onNext = () => {
     if (!canAdvance) return;
+    if (isAe) { if (aeStage<aeTotal) goAdoption(aeStage+1); else setModule("profile"); return; }
+    if (isTs) { if (tsStage<tsTotal) goTeam(tsStage+1); else setModule("profile"); return; }
     if (isVis) { if (vis.stage<visTotal) goVision(vis.stage+1); else goFA(1); }
     else if (isFA) { if (fa.stage<faTotal) goFA(fa.stage+1); else goRD(1); }
 else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
@@ -7624,6 +7884,12 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
   if (isRD && rd.stage===rdTotal) nextLabel = "Legacy →";
   if (isLeg && leg.stage===legTotal) nextLabel = "Risk Ready →";
   if (isRisk && risk.stage===riskTotal) nextLabel = "Start over ↺";
+  if (isTs && tsStage===1) backLabel = "← Farm Profile";
+  if (isTs && tsStage===1) nextLabel = "Start →";
+  if (isTs && tsStage===tsTotal) nextLabel = "Farm Profile →";
+  if (isAe && aeStage===1) backLabel = "← Farm Profile";
+  if (isAe && aeStage===1) nextLabel = "Start →";
+  if (isAe && aeStage===aeTotal) nextLabel = "Farm Profile →";
 
   function FADocuments({ fa, setFA }) {
     const docs = fa.documents || [];
@@ -7700,12 +7966,37 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
   <FA0 fa={fa} setFA={setFA} />, <FA1Registry fa={fa} setFA={setFA} />,
   <FADocuments fa={fa} setFA={setFA} />, <FABudget fa={fa} setFA={setFA} />, <FA3 fa={fa} setFA={setFA} />, <FA4 fa={fa} setFA={setFA} />,
   ];
+  const recordsUi = { T, cardStyle, cardLblStyle, btnStyle, inputStyle, Flag, Head };
+  const faBody = recordsViewOpen(fa) ? <RecordsView fa={fa} setFA={setFA} ui={recordsUi} /> : <>
+    {fa.stage >= 3 && fa.stage <= 6 && <RecordsFlag fa={fa} setFA={setFA} ui={recordsUi} />}
+    {(fa.stage === 5 || fa.stage === 6) && <ReliabilityChip fa={fa} ui={recordsUi} />}
+    {FA_BODY[fa.stage-1]}
+  </>;
   const RD_BODY = [
     <RD1 rd={rd} setRData={setRData} fa={fa} profile={profile} />, <RD2 rd={rd} setRData={setRData} />, <RD3 rd={rd} setRData={setRData} fa={fa} setFA={setFA} goFA={goFA} />,
     <RD4 rd={rd} setRData={setRData} fa={fa} />, <RD5 rd={rd} setRData={setRData} />, <RDPolicyEnablers rd={rd} setRData={setRData} />,
     <RD6 rd={rd} setRData={setRData} profile={profile} />, <RD7 rd={rd} setRData={setRData} fa={fa} />, <RD8 rd={rd} fa={fa} />,
   ];
-  const riskBody = <RiskReadyModule risk={risk} setRisk={setRisk} profile={profile} fa={fa} />;
+  const riskBody = <RiskReadyModule risk={risk} setRisk={setRisk} profile={profile} fa={fa} team={teamForRisk} adoption={adoptionForRisk} />;
+  const tsBody = isTs ? (() => {
+    const R = faRatiosOf(fa, rd.data);
+    const band = R.laborEfficiency === null ? null : peerBand(R.laborEfficiency, "laborEfficiency", R.peerClass);
+    const labor = R.hasData && R.laborEfficiency !== null ? {
+      value: R.laborEfficiency,
+      basis: laborTargetFor(fa).basis,
+      peerText: peerBenchText("laborEfficiency", R.peerClass, (x) => `${Number(x).toFixed(1)}%`),
+      classLabel: R.peerClass?.label || (R.peerClass?.known ? R.peerClass.key : "row-crop, mid-size, mixed tenure (stand-in)"),
+      better: band?.better ?? null,
+    } : null;
+    return <TeamStructureModule ts={ts} setTs={setTs} profile={profile}
+      vision={visionContract(vis, { totalStages: VIS_STAGES.length, verdictOf: visVerdictOf })}
+      financial={financialContract(fa, { totalStages: FA_STAGES.length })}
+      labor={labor} laborSaving={adoptionForRisk.laborSavingAdoptions}
+      ui={{ T, cardStyle, cardLblStyle, btnStyle, inputStyle, Flag, Head }} />;
+  })() : null;
+  const aeBody = isAe ? <AdoptionEfficiencyModule ae={ae} setAe={setAe} {...adoptionInputs}
+    setOwnersThreshold={setOwnersThreshold} goFA={() => goFA(1)}
+    ui={{ T, cardStyle, cardLblStyle, btnStyle, inputStyle, Flag, Head }} /> : null;
   const legCompareActive = isLeg && legRole === "compare";
   const LEG_BODY = [
   <LEG0 leg={leg} setLegData={setLegData} />,
@@ -7733,12 +8024,16 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
   <VIS2 vis={vis} setVis={setVis} kind="value" />,
   <VIS3 vis={vis} setVis={setVis} />, <VIS4 vis={vis} setVis={setVis} />,
     <VIS6 vis={vis} setVis={setVis} />, <VIS7 vis={vis} setVis={setVis} profile={profile} />,
-    <VIS8 vis={vis} profile={profile} setProfile={setProfile} />,
+    <VIS8 vis={vis} setVis={setVis} profile={profile} setProfile={setProfile} goProfile={()=>setModule("eagle-eye")} />,
     <VIS_ROLLOUT vis={vis} setVis={setVis} goLegacy={()=>{ setModule("legacy"); setLeg(s=>({...s, role:"compare"})); }} />,
   ];
-  const body = isFA ? FA_BODY[stage-1] : isRD ? (rdUnlocked ? RD_BODY[stage-1] : <div style={cardStyle({ borderTop:`4px solid ${T.blue}` })}><div style={cardLblStyle()}>Complete the foundation modules first</div><p style={{ color:T.fgM, lineHeight:1.6, marginTop:0 }}>Revenue Diversification uses your Strategic Vision and Financial Analysis results. Complete both modules before starting this flow so multiple farm types, revenue tier, financial health, and SWOT signals are grounded in your farm&apos;s work.</p><div style={{ display:"flex", gap:10, flexWrap:"wrap" }}><button type="button" onClick={()=>setModule("vision")} style={btnStyle("outline")}>Go to Strategic Vision</button><button type="button" onClick={()=>setModule("fa")} style={btnStyle("primary")}>Go to Financial Analysis</button></div></div>) : isLeg ? <div>{legBodyForRole}</div> : isVis ? VIS_BODY[stage-1] : riskBody;
-  const moduleName = isVis ? "Strategic Vision" : isFA ? "Financial Analysis" : isLeg ? "Legacy" : isRD ? "Revenue Diversification" : "Risk Ready";
-  const moduleSupport = isVis
+  const body = isAe ? aeBody : isTs ? tsBody : isFA ? faBody : isRD ? (rdUnlocked ? RD_BODY[stage-1] : <div style={cardStyle({ borderTop:`4px solid ${T.blue}` })}><div style={cardLblStyle()}>Complete the foundation modules first</div><p style={{ color:T.fgM, lineHeight:1.6, marginTop:0 }}>Revenue Diversification uses your Strategic Vision and Financial Analysis results. Complete both modules before starting this flow so multiple farm types, revenue tier, financial health, and SWOT signals are grounded in your farm&apos;s work.</p><div style={{ display:"flex", gap:10, flexWrap:"wrap" }}><button type="button" onClick={()=>setModule("vision")} style={btnStyle("outline")}>Go to Strategic Vision</button><button type="button" onClick={()=>setModule("fa")} style={btnStyle("primary")}>Go to Financial Analysis</button></div></div>) : isLeg ? <div>{legBodyForRole}</div> : isVis ? VIS_BODY[stage-1] : riskBody;
+  const moduleName = isAe ? "Adoption and Efficiency" : isTs ? "Team and Structure" : isVis ? "Strategic Vision" : isFA ? "Financial Analysis" : isLeg ? "Legacy" : isRD ? "Revenue Diversification" : "Risk Ready";
+  const moduleSupport = isAe
+    ? "Review what the farm already adopted, then run every new investment through two questions: does it pay, and can the farm carry it."
+    : isTs
+    ? "Who is here, who decides what, and who does the work in three years. Plain words, your people, and amounts you agree on."
+    : isVis
     ? "Start with what you want this farm to make possible. We will work from your reality, not a textbook answer."
     : isFA
       ? (stage <= 3 ? "First we build the intake together, one question at a time. Your answers determine what the numbers can and cannot tell us." : stage <= 5 ? "Use your records to build an ongoing view of cash flow, accrual adjustments, budgets, and actuals." : "Use the scorecard to compare performance and understand which ratios deserve attention.")
@@ -7845,10 +8140,28 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
               </div>
             </div>
           </div>
+          <div onClick={()=>setModule("ts")} style={tabFor("ts", isTs ? { ...tabBase, order:6, background:T.blueL, border:`1.5px solid ${T.blue}` } : { ...tabBase, order:6, background:"transparent" })}>
+            <div>
+              <div style={isTs?lblOn:lblOff}>Team and Structure{lockTag("team")}</div>
+              <div style={{ display:"flex", alignItems:"center", gap:7, marginTop:3 }}>
+                <div style={{ width:62, height:4, background:T.border, borderRadius:2, overflow:"hidden" }}><div style={{ height:"100%", width:`${tsPct}%`, background:T.green, borderRadius:2 }} /></div>
+                <span style={{ fontSize:11, color:T.fgS, whiteSpace:"nowrap" }}>{tsPct}%</span>
+              </div>
+            </div>
+          </div>
+          <div onClick={()=>setModule("ae")} style={tabFor("ae", isAe ? { ...tabBase, order:7, background:T.blueL, border:`1.5px solid ${T.blue}` } : { ...tabBase, order:7, background:"transparent" })}>
+            <div>
+              <div style={isAe?lblOn:lblOff}>Adoption and Efficiency{lockTag("adoption")}</div>
+              <div style={{ display:"flex", alignItems:"center", gap:7, marginTop:3 }}>
+                <div style={{ width:62, height:4, background:T.border, borderRadius:2, overflow:"hidden" }}><div style={{ height:"100%", width:`${aePct}%`, background:T.green, borderRadius:2 }} /></div>
+                <span style={{ fontSize:11, color:T.fgS, whiteSpace:"nowrap" }}>{aePct}%</span>
+              </div>
+            </div>
+          </div>
         </div>
         <div style={{ marginLeft:"auto", flexShrink:0 }}>
           <DataControls
-            state={{ module, profile, fa, rd, risk, leg, vis }}
+            state={{ module, profile, fa, rd, risk, leg, vis, ts, ae }}
             savedAt={savedAt}
             storageOk={storageOk}
             signedIn={!!accountId}
@@ -7898,7 +8211,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
               </div>
               <div style={{ height:3, background:T.div, flexShrink:0 }}><div style={{ height:"100%", width:`${profilePct}%`, background:T.green, transition:"width .4s" }} /></div>
 <div style={{ flex:1, padding:"46px 58px", maxWidth:"none", width:"100%", margin:0, boxSizing:"border-box" }}>
-                <div key="profile" className="mfp-body-anim"><FarmProfilePage profile={profile} setProfile={setProfile} fa={fa} rd={rd} goFA={goFA} goRD={goRD} goRisk={goRisk} goLegacy={goLegacy} /></div>
+                <div key="profile" className="mfp-body-anim"><FarmProfilePage profile={profile} setProfile={setProfile} fa={fa} rd={rd} goFA={goFA} goRD={goRD} goRisk={goRisk} goLegacy={goLegacy} goTeam={goTeam} goAdoption={goAdoption} goRecords={goRecords} /></div>
                 <div style={{ display:"flex", justifyContent:"flex-end", alignItems:"center", paddingTop:22, borderTop:`1px solid ${T.border}`, marginTop:26 }}>
                   <button onClick={()=>goVision(1)} style={btnStyle("primary")}>Continue to Strategic Vision →</button>
                 </div>
@@ -7920,10 +8233,11 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
           </div>
           <nav style={{ flex:1, paddingTop:4 }}>
             {isFA ? <>
+              <RecordsRailRow fa={fa} setFA={setFA} ui={recordsUi} />
               {[{ label:"Financial profile", sub:"Accounting, enterprises & goals", start:1, end:2 }, { label:"Document upload", sub:"Source records for review", start:3, end:3 }, { label:"Budget & working capital", sub:"Cash flow and accrual planning", start:4, end:4 }, { label:"Peer benchmarking & ratio scorecard", sub:"Performance context", start:5, end:6 }].map((item,i) => { const active=stage>=item.start&&stage<=item.end; const done=stage>item.end; return <div key={item.label} onClick={()=>goFA(item.start)} style={{ display:"flex", alignItems:"flex-start", gap:11, padding:"13px 16px", cursor:"pointer", background:active?"rgba(123,191,50,0.14)":"transparent", borderLeft:active?`3px solid ${T.green}`:"3px solid transparent" }}><div style={{ width:23, height:23, borderRadius:"50%", flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", fontSize:11, fontWeight:700, background:done?T.green:active?T.blue:"rgba(255,255,255,0.12)", color:done||active?"#fff":"rgba(255,255,255,0.58)" }}>{done?<IconCheckSm size={11}/>:i+1}</div><div><div style={{ fontSize:12.5, fontWeight:active?700:600, color:active?"#fff":done?T.green:"rgba(255,255,255,0.72)", lineHeight:1.35 }}>{item.label}</div><div style={{ fontSize:10.5, color:"rgba(255,255,255,0.45)", lineHeight:1.35, marginTop:3 }}>{item.sub}</div></div></div>; })}
             </> : isVis ? <>
               {VIS_STEPS.map(s => ({ label:s.label, sub:s.sub, start:s.from, end:s.to })).map((item,i) => { const active=stage>=item.start&&stage<=item.end; const done=stage>item.end; return <div key={item.label} onClick={()=>goVision(item.start)} style={{ display:"flex", alignItems:"flex-start", gap:11, padding:"13px 16px", cursor:"pointer", background:active?"rgba(123,191,50,0.14)":"transparent", borderLeft:active?`3px solid ${T.green}`:"3px solid transparent" }}><div style={{ width:23, height:23, borderRadius:"50%", flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", fontSize:11, fontWeight:700, background:done?T.green:active?T.blue:"rgba(255,255,255,0.12)", color:done||active?"#fff":"rgba(255,255,255,0.58)" }}>{done?<IconCheckSm size={11}/>:i+1}</div><div><div style={{ fontSize:12.5, fontWeight:active?700:600, color:active?"#fff":done?T.green:"rgba(255,255,255,0.72)", lineHeight:1.35 }}>{item.label}</div><div style={{ fontSize:10.5, color:"rgba(255,255,255,0.45)", lineHeight:1.35, marginTop:3 }}>{item.sub}</div></div></div>; })}
-            </> : isRisk ? <RiskReadyRail risk={risk} setRisk={setRisk} profile={profile} fa={fa} /> : stageDefs.map(s => {
+            </> : isAe ? <AdoptionEfficiencyRail ae={ae} setAe={setAe} ui={{ T }} /> : isTs ? <TeamStructureRail ts={ts} setTs={setTs} ui={{ T }} /> : isRisk ? <RiskReadyRail risk={risk} setRisk={setRisk} profile={profile} fa={fa} team={teamForRisk} adoption={adoptionForRisk} /> : stageDefs.map(s => {
               const active = s.n===stage, done = s.n<stage;
               return <div key={s.n} onClick={()=>{ if (s.n<=stage) { isVis?goVision(s.n):isLeg?goLegacy(s.n):isRD?goRD(s.n):goRisk(s.n); } }} style={{ display:"flex", alignItems:"flex-start", gap:11, padding:"10px 16px", cursor:s.n<=stage?"pointer":"default", background:active?"rgba(123,191,50,0.12)":"transparent", borderLeft:active?`3px solid ${T.green}`:"3px solid transparent" }}><div style={{ width:21, height:21, borderRadius:"50%", flexShrink:0, marginTop:1, display:"flex", alignItems:"center", justifyContent:"center", fontSize:11, fontWeight:700, background:done?T.green:active?T.blue:"rgba(255,255,255,0.12)", color:done||active?"#fff":"rgba(255,255,255,0.5)" }}>{done?<IconCheckSm size={11}/>:s.n}</div><div style={{ fontSize:12.5, fontWeight:active?600:400, color:done?T.green:active?"#fff":"rgba(255,255,255,0.65)", lineHeight:1.4 }}>{s.label}</div></div>;
             })}
@@ -7944,8 +8258,8 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
         {/* Main */}
         <div className="mfp-flow-main" style={{ flex:1, overflowY:"auto", display:"flex", flexDirection:"column" }}>
           <div style={{ background:"#fff", borderBottom:`1px solid ${T.border}`, padding:"0 28px", height:50, display:isVis?"none":"flex", alignItems:"center", justifyContent:"space-between", flexShrink:0 }}>
-            <div style={{ fontSize:14, fontWeight:700, letterSpacing:"0.04em", color:T.navy }}>{!isVis && <>{isFA?"Financial Analysis":isRD?"Revenue Diversification":isRisk?"Risk Ready":"Maximum Farm Potential"} <span style={{ color:T.fgS, fontWeight:500 }}>· Stage {stage} of {total}</span><span style={{ color:T.fgS, fontWeight:500 }}> / {stageDefs[stage-1]?.label}</span></>}</div>
-            <div style={{ display:"flex", gap:6 }}>{chips.map((c,i) => (<span key={i} style={{ fontSize:11, fontWeight:600, padding:"3px 10px", borderRadius:999, background:T.greenL, color:"#2F6E28", whiteSpace:"nowrap" }}>{c.label}</span>))}</div>
+            <div style={{ fontSize:14, fontWeight:700, letterSpacing:"0.04em", color:T.navy }}>{!isVis && <>{isFA?"Financial Analysis":isRD?"Revenue Diversification":isRisk?"Risk Ready":isTs?"Team and Structure":isAe?"Adoption and Efficiency":"Maximum Farm Potential"} <span style={{ color:T.fgS, fontWeight:500 }}>· Stage {stage} of {total}</span><span style={{ color:T.fgS, fontWeight:500 }}> / {stageDefs[stage-1]?.label}</span></>}</div>
+            <div style={{ display:"flex", gap:6, alignItems:"center" }}>{isFA && <RecordsHelpLink setFA={setFA} ui={recordsUi} />}{chips.map((c,i) => (<span key={i} style={{ fontSize:11, fontWeight:600, padding:"3px 10px", borderRadius:999, background:T.greenL, color:"#2F6E28", whiteSpace:"nowrap" }}>{c.label}</span>))}</div>
           </div>
           <div style={{ height:3, background:T.div, flexShrink:0 }}><div style={{ height:"100%", width:`${pct}%`, background:T.green, transition:"width .4s" }} /></div>
 

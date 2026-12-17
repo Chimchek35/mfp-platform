@@ -6,7 +6,7 @@
 
 export const CONTRACT_VERSION = 1;
 
-export const MODULES = ["vision", "financial", "revenue", "risk", "legacy", "eagle-eye"];
+export const MODULES = ["vision", "financial", "revenue", "risk", "legacy", "eagle-eye", "team", "adoption"];
 
 // Strategic Vision is free. Everything else is a purchase, and some purchases
 // require others first (Revenue Diversification builds on Financial Analysis).
@@ -17,6 +17,9 @@ export const PRODUCTS = {
   "eagle-eye": { label: "Eagle Eye Intelligence", free: false, requires: [], subscription: true },
   risk: { label: "Risk Ready", free: false, requires: [] },
   legacy: { label: "Legacy Acres", free: false, requires: [] },
+  team: { label: "Team and Structure", free: false, requires: [] },
+  // No Financial Analysis requirement: the qualitative path works without it.
+  adoption: { label: "Adoption and Efficiency", free: false, requires: [] },
 };
 
 export const PAID_PRODUCTS = Object.keys(PRODUCTS).filter((key) => !PRODUCTS[key].free);
@@ -36,6 +39,10 @@ export const OFFERS = {
     description: "A written risk plan covering weather, markets, people and the unexpected." },
   legacy: { label: "Legacy Acres", grants: ["legacy"], priceInCents: 9900, mode: "payment",
     description: "Transition planning for senior and successor generations, side by side." },
+  team: { label: "Team and Structure", grants: ["team"], priceInCents: 9900, mode: "payment",
+    description: "Who is here, who decides what, and who does the work in three years." },
+  adoption: { label: "Adoption and Efficiency", grants: ["adoption"], priceInCents: 9900, mode: "payment",
+    description: "Review what you already adopted and test new investments before you sign." },
 };
 
 // The offers worth showing for a locked product, given what the user already owns.
@@ -130,5 +137,82 @@ export function financialContract(fa = {}, { totalStages }) {
       stage: Number(fa.stage) || 1,
     },
     completed: !!totalStages && Number(fa.stage) >= totalStages,
+  };
+}
+
+// Team and Structure. `ts` is the resolved module state (roster already seeded);
+// `tracks` carries the two completion flags the module computes. Flat fields only,
+// so Adoption and Efficiency and Legacy Acres can read them without module code.
+const text = clean;
+export function teamContract(ts = {}, { totalStages, tracks = {} } = {}) {
+  const people = (Array.isArray(ts.people) ? ts.people : []).slice(0, 60).filter((p) => text(p?.name, 80));
+  const coverage = ts.coverage || {};
+  const fill = ts.fill || {};
+  const roleOf = (p) => text(p.role, 120) || text(p.name, 80);
+  const atRisk = (p) => {
+    const c = coverage[p.id] || {};
+    if (typeof c.atRisk === "boolean") return c.atRisk;
+    const left = num(p.yearsLeft);
+    return left !== null && left <= 3;
+  };
+  const meetings = ts.meetings || {};
+  const thresholds = ts.thresholds || {};
+  const role = num(thresholds.roleLimit), owners = num(thresholds.ownersThreshold);
+  const fillPaths = ["develop", "hire", "contract", "redesign"];
+  return {
+    data: {
+      roster: people.map((p) => ({ name: text(p.name, 80), role: text(p.role, 120), kind: text(p.kind, 20), yearsRemaining: num(p.yearsLeft) })),
+      roleLimit: role,
+      managerLimit: owners,
+      ownersThreshold: owners,
+      thresholdSource: text(thresholds.source, 20) || null,
+      meetings: { weekly: text(meetings.weekly, 20) || null, numbers: text(meetings.numbers, 20) || null, annual: text(meetings.annual, 20) || null, annualDate: text(meetings.annualDate, 20) || null },
+      atRiskRoles: people.filter(atRisk).map((p) => ({ role: roleOf(p), name: text(p.name, 80), fillPath: fillPaths.includes(fill[p.id]?.path) ? fill[p.id].path : null })),
+      automationCandidates: people.filter((p) => atRisk(p) && fill[p.id]?.path === "redesign").map(roleOf),
+      singlePersonRoles: people.filter((p) => coverage[p.id]?.single).map((p) => ({ role: roleOf(p), name: text(p.name, 80) })),
+      successors: people.filter((p) => p.successor).map((p) => text(p.name, 80)),
+      structureComplete: !!tracks.structureComplete,
+      workforceComplete: !!tracks.workforceComplete,
+      stage: Number(ts.stage) || 1,
+    },
+    completed: !!totalStages && Number(ts.stage) >= totalStages,
+  };
+}
+
+// Adoption and Efficiency. `results` carries what the module computed (path,
+// gate results, labor-saving items) so the contract always matches the screen.
+const PATHS = ["full", "preliminary", "qualitative"];
+const VERDICTS = ["go", "go-if", "not-now"];
+const REVIEW = ["scale", "keep", "fix", "cut"];
+const FIT = ["supports", "neutral", "against"];
+const pick = (value, allowed) => (allowed.includes(value) ? value : null);
+export function adoptionContract(ae = {}, { totalStages, results = {} } = {}) {
+  const inventory = (Array.isArray(ae.inventory) ? ae.inventory : []).filter((i) => text(i?.item, 160)).slice(0, 60);
+  const review = ae.review || {};
+  const fit = ae.fit || {};
+  const gate = (Array.isArray(results.gate) ? results.gate : []).slice(0, 3);
+  return {
+    data: {
+      path: pick(results.path, PATHS) || "qualitative",
+      inventory: inventory.map((i) => ({
+        item: text(i.item, 160), type: text(i.type, 20), year: num(i.year), cost: num(i.cost), purpose: text(i.purpose, 300),
+        verdict: pick(review[i.id]?.verdict, REVIEW), fit: pick(fit[i.id], FIT),
+      })),
+      gateResults: gate.map((g) => ({
+        candidate: text(g.name, 160), upfrontCost: num(g.cost), annualBenefit: num(g.benefit), usefulLife: num(g.life),
+        paybackYears: num(g.payback), roi: num(g.roi), npv: num(g.npv), stressNpv: num(g.stressNpv),
+        paysUnderStress: typeof g.paysUnderStress === "boolean" ? g.paysUnderStress : null,
+        dscrAfter: num(g.carry?.dscrAfter ?? g.dscrAfter), workingCapitalAfter: num(g.carry?.wcAfter ?? g.wcAfter),
+        verdict: pick(g.verdict, VERDICTS), condition: text(g.condition, 300) || null, preliminary: !!g.preliminary,
+        reasons: (Array.isArray(g.reasons) ? g.reasons : []).map((r) => text(r, 300)).filter(Boolean).slice(0, 6),
+      })),
+      approvedInvestments: gate.filter((g) => g.verdict === "go").map((g) => ({ name: text(g.name, 160), type: text(g.type, 20), cost: num(g.cost) })),
+      laborSavingAdoptions: (Array.isArray(results.laborSaving) ? results.laborSaving : []).slice(0, 20).map((l) => ({
+        item: text(l.item, 160), hoursSaved: num(l.hoursSaved), relievesRole: text(l.relievesRole, 120) || null, status: text(l.status, 20) || null,
+      })),
+      nextReviewDate: text(ae.nextReviewDate, 20) || null,
+      stage: Number(ae.stage) || 1,
+    },
+    completed: !!totalStages && Number(ae.stage) >= totalStages,
   };
 }
