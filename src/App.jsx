@@ -1,4 +1,4 @@
-import { Children, Fragment, isValidElement, useState, useMemo, useRef, useEffect } from "react";
+import { Children, Fragment, isValidElement, useState, useMemo, useRef, useEffect, useCallback } from "react";
 import { loadSavedWork, loadFarm, syncSavedWork, syncFarmContracts, resetFarmSyncCache } from "./backend.js";
 import { useSession } from "./auth-client.js";
 import AccountMenu from "./AccountMenu.jsx";
@@ -295,7 +295,7 @@ const csvToRows = (text) => {
 // Inflow/outflow totals from a raw header+rows table. Handles a single signed Amount
 // column or separate Debit/Credit (Withdrawal/Deposit) columns; dates give the span.
 const parseMoney = (v) => { const s = String(v ?? "").trim(); if (!s) return null; const neg = /^\(.*\)$/.test(s) || /^-/.test(s) || /-$/.test(s); const n = Number(s.replace(/[^0-9.]/g, "")); return Number.isFinite(n) && s.replace(/[^0-9]/g, "") !== "" ? (neg ? -n : n) : null; };
-// Three layouts are recognised: a signed Amount column (bank export), Debit/Credit pairs
+// Three layouts are recognized: a signed Amount column (bank export), Debit/Credit pairs
 // (bank export), or a budget: line items down the side with a Total/Budget/Annual column
 // or a column per month, income and expense told apart by a Type column, a section
 // heading row ("INCOME", "EXPENSES"), or the line-item wording. Subtotal rows are skipped.
@@ -984,13 +984,13 @@ function FA2({ fa, setFA }) {
 const faStR = (val,sv2,vv,lb) => val===null?"blank":(lb?(val<=sv2?"strong":val>=vv?"vuln":"watch"):(val>=sv2?"strong":val<=vv?"vuln":"watch"));
 const faFP = n => n===null?"—":Math.round(n)+"%";
 const faFD = n => n===null?"—":n.toFixed(2)+"x";
-// Capitalisation rate for the imputed charge on owned land in the economic total
+// Capitalization rate for the imputed charge on owned land in the economic total
 // expense ratio. Defensible for the Midwest; other regions need their own figure.
 const FA_LAND_CAP_RATE = 0.03;
 const FA_TIER = {
   1: { label:"Tier 1", short:"T1", desc:"Compares directly across almost any farm. A fixed threshold is defensible." },
   2: { label:"Tier 2", short:"T2", desc:"Needs a peer class before it means anything: enterprise type, scale band, tenure mix, region." },
-  3: { label:"Tier 3", short:"T3", desc:"Needs normalising, not just a peer group. The denominator is structural rather than operational." },
+  3: { label:"Tier 3", short:"T3", desc:"Needs normalizing, not just a peer group. The denominator is structural rather than operational." },
 };
 // FFSC (Farm Financial Standards Council) accrual adjustments — the specific
 // balance-sheet-driven corrections that convert Schedule F cash-basis income into the
@@ -1074,24 +1074,24 @@ const computeFARatios = (s3, ctx = {}) => {
   const opAssets = avgAssets - landValue;
   const opAssetTurnover = hasData && avgAssets > 0 && opAssets > 0 ? (effGross / opAssets) * 100 : null;
 
-  // Economic total expense ratio charges owned land at a capitalisation rate and
-  // unpaid operator/family labour at market. Below 1.00 is a true economic profit.
+  // Economic total expense ratio charges owned land at a capitalization rate and
+  // unpaid operator/family labor at market. Below 1.00 is a true economic profit.
   // 3% is defensible for the Midwest and should be revisited for other regions.
   const impliedLandCharge = landValue * FA_LAND_CAP_RATE;
   const econTotalExpense = hasData && (landValue > 0 || ownerLabor > 0)
     ? (effOpex + impliedLandCharge + ownerLabor + depr + interest) / effGross : null;
 
-  // Labour: the only financial measures of human capital in the standard set.
+  // Labor: the only financial measures of human capital in the standard set.
   const totalLabor = laborCost + ownerLabor;
   const laborEfficiency = hasData && totalLabor > 0 ? (totalLabor / effGross) * 100 : null;
   const laborProductivity = hasData && fte > 0 ? effGross / fte : null;
   const laborCostPerAcre = hasData && totalLabor > 0 ? totalLabor / acres : null;
 
-  // ── Asset utilisation: three families that must not be averaged together ──
+  // ── Asset utilization: three families that must not be averaged together ──
   // Intensity asks how much capital sits under each acre; turnover asks how hard
   // that capital works; capacity asks how many weeks it sits still. A farm can be
   // heavy on all three or light on all three, and the pair intensity × capacity is
-  // what tells Revenue Diversification whether to push asset monetisation at all.
+  // what tells Revenue Diversification whether to push asset monetization at all.
   const rent = gv("rent");
   const machCostPerAcre = hasData && (depr > 0 || gv("repairs") > 0 || gv("fuelOil") > 0) ? (depr + gv("repairs") + gv("fuelOil")) / acres : null;
   const machInvestPerAcre = hasData && machineryValue > 0 ? machineryValue / acres : null;
@@ -1132,7 +1132,7 @@ const computeFARatios = (s3, ctx = {}) => {
 
   // Tier 1 compares directly across almost any farm, so a fixed threshold is
   // defensible. Tier 2 needs a peer class (enterprise type, scale, tenure, region).
-  // Tier 3 has a structural denominator and needs normalising, not just a peer group.
+  // Tier 3 has a structural denominator and needs normalizing, not just a peer group.
   const ratios = [
     {key:"oer",cat:"efficiency",tier:2,label:"Operating expense ratio",val:faFP(oer),...pOer},
     {key:"ipa",cat:"efficiency",tier:2,label:"Input cost per acre",val:fmt$(ipa)+"/ac",status:faStR(ipa,478,535,true),bench:"Strong < $478"},
@@ -1191,7 +1191,7 @@ const computeFARatios = (s3, ctx = {}) => {
   const capacityLevel = capacity.score === null ? null : capacity.score >= 55 ? "idle" : capacity.score < 35 ? "used" : "some";
   const READINGS = {
     "heavy|idle": { id:"overEquippedIdle", label:"Over-equipped and idle", assetMult:1.25, pushAssets:true,
-      text:"More machinery per acre than peers, and it sits still for a meaningful part of the year. Asset monetisation is the right move: custom field work, trucking, storage and facility leasing put capital you already own to work without buying anything." },
+      text:"More machinery per acre than peers, and it sits still for a meaningful part of the year. Asset monetization is the right move: custom field work, trucking, storage and facility leasing put capital you already own to work without buying anything." },
     "heavy|used": { id:"capitalHeavyWorking", label:"Capital-heavy but working", assetMult:0.9, pushAssets:false,
       text:"Heavy on machinery per acre, but the line is busy. The turnover gap, if there is one, comes from land or price rather than idle iron, so asset paths would compete with the core operation for the same weeks." },
     "lean|idle": { id:"leanIdle", label:"Lean but idle", assetMult:1.15, pushAssets:true,
@@ -1268,7 +1268,7 @@ const revenueHHI = (shares) => {
 };
 const enterpriseRevenueHHI = (fa) => revenueHHI(((((fa||{}).ent||{}).list)||[]).map(e=>e.revenue));
 
-// Labour targets differ enormously by enterprise. The 10–11% figure in common use is
+// Labor targets differ enormously by enterprise. The 10–11% figure in common use is
 // a row-crop number; applied to an orchard it flags a well-run operation as failing.
 const LABOR_TARGETS = {
   grain:0.11, forage:0.11, specialty:0.28, perennial:0.30,
@@ -1620,7 +1620,7 @@ function FA3({ fa, setFA }) {
           Two operations with identical crops, yields and management can show an operating expense ratio of 67% or 98% depending on whether they own their ground or rent it. Neither is better run. Any benchmark that compares both against the same threshold is measuring balance sheet structure and calling it performance.
         </div>
         <div style={{ fontSize:12.5, color:T.fgM, marginBottom:16, lineHeight:1.55 }}>
-          These figures separate performance from structure. Land value and unpaid labour unlock the two normalised measures; labour cost and FTEs are the only financial measures of human capital in the standard set.
+          These figures separate performance from structure. Land value and unpaid labor unlock the two normalized measures; labor cost and FTEs are the only financial measures of human capital in the standard set.
         </div>
         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:16 }}>
           {NORM_INPUTS.map(f => (
@@ -1646,15 +1646,15 @@ function FA3({ fa, setFA }) {
                 ["Asset turnover · raw", R.assetTurnover===null?"—":Math.round(R.assetTurnover)+"%"],
                 ["Asset turnover · land excluded", R.opAssetTurnover===null?"—":Math.round(R.opAssetTurnover)+"%"],
                 ["Economic total expense", R.econTotalExpense===null?"—":R.econTotalExpense.toFixed(2)],
-                ["Labour efficiency", R.laborEfficiency===null?"—":R.laborEfficiency.toFixed(1)+"%"],
+                ["Labor efficiency", R.laborEfficiency===null?"—":R.laborEfficiency.toFixed(1)+"%"],
                 ["Revenue per FTE", R.laborProductivity===null?"—":fmt$(R.laborProductivity)]].map(([l,val],k)=>(
                 <div key={k}><div style={{ fontSize:11, color:T.fgS, marginBottom:3 }}>{l}</div>
                 <div style={{ fontSize:17, fontWeight:600, color:T.navy, textTransform:k===0?"capitalize":"none" }}>{val}</div></div>
               ))}
             </div>
             <p style={{ fontSize:12, color:T.fgM, margin:"11px 0 0", lineHeight:1.6 }}>
-              Operating asset turnover strips land out, so it compares directly against a farm with the opposite tenure. Economic total expense charges owned land at {Math.round(FA_LAND_CAP_RATE*100)}% and your own unpaid labour at market; below 1.00 is a true economic profit, and most farms sit above it.
-              {R.laborEfficiency!==null && ` Labour target for your enterprise mix: ${laborTargetFor(fa).basis}.`}
+              Operating asset turnover strips land out, so it compares directly against a farm with the opposite tenure. Economic total expense charges owned land at {Math.round(FA_LAND_CAP_RATE*100)}% and your own unpaid labor at market; below 1.00 is a true economic profit, and most farms sit above it.
+              {R.laborEfficiency!==null && ` Labor target for your enterprise mix: ${laborTargetFor(fa).basis}.`}
             </p>
             <p style={{ fontSize:11.5, color:T.fgS, margin:"8px 0 0", lineHeight:1.6 }}>
               Peer classes are calibrated to the {SURVEY.source}: liquidity, leverage, expense and turnover shares of the generated classes are held near the survey&apos;s, and the lines under each benchmark quote the survey directly.
@@ -1663,7 +1663,7 @@ function FA3({ fa, setFA }) {
         )}
       </div>
       <div style={{ ...cardStyle({ borderTop:`4px solid ${T.dgreen}` }), display:ratioTab==="balance"?"block":"none" }}>
-        <div style={cardLblStyle()}>Asset utilisation</div>
+        <div style={cardLblStyle()}>Asset utilization</div>
         <div style={{ fontSize:12.5, color:T.fgM, marginBottom:14, lineHeight:1.55 }}>
           Three questions that must not be averaged into one. <b>Intensity</b>: how much capital sits under each acre. <b>Turnover</b>: how hard it works. <b>Capacity</b>: how many weeks it sits still. The intensity and turnover rows come from the figures above; capacity needs the counts below, which are shared with the Revenue Diversification Assets lever.
         </div>
@@ -1769,7 +1769,7 @@ function FA3({ fa, setFA }) {
                   <div style={{ fontSize:13 }}>{r.label}</div>
                   <div style={{ textAlign:"center" }} title={FA_TIER[r.tier].desc}><span style={{ ...pillStyle(r.tier===1?"strong":r.tier===2?"info":"blank"), letterSpacing:"0.06em" }}>{FA_TIER[r.tier].short}</span></div>
                   <div style={{ fontSize:18, fontWeight:800, color:qualified && !peerClassKnown && !r.peer ? T.fgM : scColor(r.status), textAlign:"right" }}>{r.val}</div>
-                  <div style={{ fontSize:11.5, color:T.fgS }}>{r.bench}{qualified && <span style={{ display:"block", fontSize:10.5, fontStyle:"italic" }}>{r.peer && r.peer.better != null ? `better than ${r.peer.better}% of ${peerClassKnown ? "your class" : "the assumed class"}` : r.tier===3?"needs normalising":"fixed threshold"}</span>}{r.survey && <span style={{ display:"block", fontSize:10.5, color:T.fgM }}>{r.survey}</span>}</div>
+                  <div style={{ fontSize:11.5, color:T.fgS }}>{r.bench}{qualified && <span style={{ display:"block", fontSize:10.5, fontStyle:"italic" }}>{r.peer && r.peer.better != null ? `better than ${r.peer.better}% of ${peerClassKnown ? "your class" : "the assumed class"}` : r.tier===3?"needs normalizing":"fixed threshold"}</span>}{r.survey && <span style={{ display:"block", fontSize:10.5, color:T.fgM }}>{r.survey}</span>}</div>
                 </div>
               );
             };
@@ -1777,7 +1777,7 @@ function FA3({ fa, setFA }) {
               <>
                 {coreRatios.map(row)}
                 <div style={{ display:"flex", alignItems:"baseline", gap:10, padding:"14px 12px 6px" }}>
-                  <span style={{ fontSize:11, fontWeight:700, color:T.fgS, textTransform:"uppercase", letterSpacing:"0.08em" }}>Asset utilisation</span>
+                  <span style={{ fontSize:11, fontWeight:700, color:T.fgS, textTransform:"uppercase", letterSpacing:"0.08em" }}>Asset utilization</span>
                   <span style={{ fontSize:11, color:T.fgS }}>Efficiency sub-block · intensity, turnover and capacity kept apart</span>
                 </div>
                 {UTIL_GROUPS.map(([g, label]) => {
@@ -1797,7 +1797,7 @@ function FA3({ fa, setFA }) {
           </div>
           <div style={{ marginTop:14 }}>
             {nfi!==null && nfi<0 && <Flag type="danger">Net farm income is negative — depreciation and interest are eroding equity.</Flag>}
-            {nfi!==null && nfi>=0 && R.econTotalExpense!==null && R.econTotalExpense>1 && <Flag type="warn">Cash net farm income is positive, but the economic total expense ratio is {R.econTotalExpense.toFixed(2)}. Once owned land and your own labour are charged at market, this operation is not earning a return on them. That is a precise way into a conversation that is otherwise difficult to open.</Flag>}
+            {nfi!==null && nfi>=0 && R.econTotalExpense!==null && R.econTotalExpense>1 && <Flag type="warn">Cash net farm income is positive, but the economic total expense ratio is {R.econTotalExpense.toFixed(2)}. Once owned land and your own labor are charged at market, this operation is not earning a return on them. That is a precise way into a conversation that is otherwise difficult to open.</Flag>}
             {oer!==null && oer>80 && <Flag type={peerClassKnown && R.tenureClass==="renter-heavy" ? "warn" : "danger"}>OER above 80% — operating costs consume more than 80 cents of every revenue dollar.{R.tenureClass==="renter-heavy" && " Rent sits in operating cost, so a renter-heavy operation runs structurally higher here; compare against renters, not owners."}</Flag>}
             {dscr!==null && dscr<1 && <Flag type="danger">DSCR below 1.0x — net income does not cover debt service. Contact your Farm Credit advisor.</Flag>}
             {sgr!==null && sgr<0 && <Flag type="danger">Sustainable growth rate is negative — the farm is drawing down equity to cover living expenses and taxes, not building it.{R.tenureClass==="renter-heavy" && " On a thin equity base this ratio swings violently; read it alongside debt service coverage."}</Flag>}
@@ -1942,7 +1942,7 @@ const leverScoreColor = (score) => score >= 67 ? T.dgreen : score >= 34 ? T.ambe
 // Replaces the 15 self-rated sliders with measures a peer group can compare like for
 // like: the Financial lever is derived from Financial Analysis ratios plus one question,
 // the Assets lever is built from counts the farmer already knows, and the Human lever
-// combines a 12-month commitment calendar with behavioural anchors. Slider data is kept
+// combines a 12-month commitment calendar with behavioral anchors. Slider data is kept
 // only as a silent fallback per lever (rd.data.leverItems) and is never averaged with an
 // objective value. Band thresholds are fixed by the MFP spec and verified against its
 // worked examples, so treat them as constants rather than tuning knobs.
@@ -1990,7 +1990,7 @@ const calendarScore = (cal) => {
   const run = Math.min(longestFreeRun(cal, 1), 6) / 6;
   return Math.round((slack * 0.4 + run * 0.6) * 100);
 };
-// 0.60 – 1.20. Flexible paths (no demand months) are never penalised.
+// 0.60 – 1.20. Flexible paths (no demand months) are never penalized.
 const seasonalFit = (cal, demandMonths) => {
   if (!cal || !demandMonths || !demandMonths.length) return 1.0;
   const freeness = demandMonths.map(m => (3 - cal[m]) / 3);
@@ -2009,12 +2009,12 @@ const seasonalReason = (cal, demandMonths, mult) => {
   return `Ranks lower because it needs ${listMonths(named)}, ${tail}.`;
 };
 
-const BEHAVIOUR_ITEMS = [
+const BEHAVIOR_ITEMS = [
   { id:"buyerCount", label:"How many distinct buyers did you sell to last year?", kind:"count", score:(n) => bandUp(n, [[8,90],[5,75],[3,55],[2,30]], 10) },
   { id:"othersRunEnterprise", label:"Has anyone other than you run an enterprise start to finish?", kind:"yesno", score:(v) => v ? 80 : 20 },
   { id:"decisionMakers", label:"How many people can make an operating decision if you are away?", kind:"count", score:(n) => bandUp(n, [[3,90],[2,70],[1,40]], 5) },
   { id:"hiredRecently", label:"Have you hired and onboarded someone in the last 3 years?", kind:"yesno", score:(v) => v ? 70 : 30 },
-  { id:"successorInMgmt", label:"Is a successor actively involved in management, not just labour?", kind:"successor", score:(v) => v === "yes" ? 85 : v === "no" ? 35 : 15 },
+  { id:"successorInMgmt", label:"Is a successor actively involved in management, not just labor?", kind:"successor", score:(v) => v === "yes" ? 85 : v === "no" ? 35 : 15 },
 ];
 
 // Lever 1 — Financial capital. Four of five sub-scores come straight from Financial
@@ -2071,17 +2071,17 @@ const capacityAssets = (cap, totalAcres) => {
   return { score, rows, hasInputs:scored.length > 0, raw:{ storageRatio, equipmentIdleWeeks:idle, marginalAcreRatio:marginalRatio, unusedSqFt:sf, truckIdleWeeks:truckIdle } };
 };
 
-// Lever 3 — Human capital. 40% commitment calendar, 60% behavioural anchors. When only
+// Lever 3 — Human capital. 40% commitment calendar, 60% behavioral anchors. When only
 // one part is answered it stands alone rather than being padded with a default.
 const capacityHuman = (cap) => {
   const cal = cap.calendar;
   const calScore = cal ? calendarScore(cal) : null;
   const window = cal ? longestFreeWindow(cal, 1) : null;
   const b = cap.behaviour;
-  const rows = BEHAVIOUR_ITEMS.map(it => { const v = b[it.id]; const answered = v !== null && v !== undefined && v !== ""; return { id:it.id, label:it.label, answered, value:v, score: answered ? it.score(it.kind === "count" ? Number(v) : v) : null }; });
-  const behaviourMean = meanOf(rows.map(x => x.score));
-  const score = calScore !== null && behaviourMean !== null ? Math.round(calScore * 0.4 + behaviourMean * 0.6) : calScore !== null ? calScore : behaviourMean !== null ? Math.round(behaviourMean) : null;
-  return { score, calendarScore:calScore, window, rows, behaviourMean: behaviourMean === null ? null : Math.round(behaviourMean), hasInputs:score !== null, flatOut: !!cal && cal.every(v => v === 3), raw:{ calendarScore:calScore, longestFreeRun:window ? window.run : null, buyerCount:numOrNull(b.buyerCount), decisionMakers:numOrNull(b.decisionMakers) } };
+  const rows = BEHAVIOR_ITEMS.map(it => { const v = b[it.id]; const answered = v !== null && v !== undefined && v !== ""; return { id:it.id, label:it.label, answered, value:v, score: answered ? it.score(it.kind === "count" ? Number(v) : v) : null }; });
+  const behaviorMean = meanOf(rows.map(x => x.score));
+  const score = calScore !== null && behaviorMean !== null ? Math.round(calScore * 0.4 + behaviorMean * 0.6) : calScore !== null ? calScore : behaviorMean !== null ? Math.round(behaviorMean) : null;
+  return { score, calendarScore:calScore, window, rows, behaviorMean: behaviorMean === null ? null : Math.round(behaviorMean), hasInputs:score !== null, flatOut: !!cal && cal.every(v => v === 3), raw:{ calendarScore:calScore, longestFreeRun:window ? window.run : null, buyerCount:numOrNull(b.buyerCount), decisionMakers:numOrNull(b.decisionMakers) } };
 };
 
 // One source of truth for lever scores. A lever is "objective" the moment its inputs
@@ -2156,7 +2156,7 @@ const lenderOpportunities = (fa, rdData) => {
     signal:`Signal: current ratio ${x(currentRatio)} against a sustainable growth rate of ${pct(sgr)}` });
 
   if (sgr !== null && sgr < 0) out.push({ kind:"t", tag:"EQUITY", title:"The operation is not retaining enough to fund its own growth",
-    body:"After family living and taxes, earnings are not adding to net worth. Growth from here is debt-funded unless margin or withdrawals change. Worth modelling what withdrawal level or margin improvement returns the operation to positive retention.",
+    body:"After family living and taxes, earnings are not adding to net worth. Growth from here is debt-funded unless margin or withdrawals change. Worth modeling what withdrawal level or margin improvement returns the operation to positive retention.",
     signal:`Signal: sustainable growth rate at ${pct(sgr)}` });
 
   if (debtToAsset !== null && debtToAsset < 30) out.push({ kind:"o", tag:"BORROWING CAPACITY", title:"Unused balance sheet capacity",
@@ -2180,13 +2180,13 @@ const lenderOpportunities = (fa, rdData) => {
   const opAT = opAssetTurnover !== null ? opAssetTurnover : assetTurnover;
   const opATWeak = opAT !== null && (assetUtilization.turnover[0]?.peer ? assetUtilization.turnover[0].peer.status === "vuln" : opAT < (opAssetTurnover !== null ? 75 : 20));
   const capScore = assetUtilization.capacity.score;
-  if (opATWeak && capScore !== null && capScore >= 55) out.push({ kind:"o", tag:"ASSET UTILISATION", title:"Assets are working below their class and part of the year is idle",
+  if (opATWeak && capScore !== null && capScore >= 55) out.push({ kind:"o", tag:"ASSET UTILIZATION", title:"Assets are working below their class and part of the year is idle",
     body:`${assetUtilization.reading ? assetUtilization.reading.text + " " : ""}Custom services, hauling and storage leasing are the paths that use what is already on the balance sheet; the Revenue Diversification module ranks them against this farm's own calendar.`,
     signal:`Signal: operating asset turnover ${pct(opAT)}${opAssetTurnover === null ? " (raw; enter owned land value for the land-excluded figure)" : ""}, idle capacity ${capScore}/100` });
-  else if (opATWeak && capScore !== null && capScore < 35) out.push({ kind:"w", tag:"ASSET UTILISATION", title:"Turnover is weak but nothing is idle",
+  else if (opATWeak && capScore !== null && capScore < 35) out.push({ kind:"w", tag:"ASSET UTILIZATION", title:"Turnover is weak but nothing is idle",
     body:"The machinery line is busy, so the gap is not idle capacity. It is land that earns less than it costs, price, or yield. Pushing custom work here would compete with the core operation for the same weeks; the productive review is which acres and which assets earn their place.",
     signal:`Signal: operating asset turnover ${pct(opAT)}, idle capacity ${capScore}/100` });
-  else if (opATWeak && capScore === null) out.push({ kind:"o", tag:"ASSET UTILISATION", title:"Turnover is weak; idle capacity has not been measured",
+  else if (opATWeak && capScore === null) out.push({ kind:"o", tag:"ASSET UTILIZATION", title:"Turnover is weak; idle capacity has not been measured",
     body:"Whether this is an opportunity or a structural fact depends on how many weeks the equipment, storage and ground sit unused. Those counts take two minutes in Financial Analysis and decide which conversation to have.",
     signal:`Signal: operating asset turnover ${pct(opAT)}; capacity counts not entered` });
 
@@ -2220,7 +2220,7 @@ const faFinancialSignal = (faS3vals) => {
   return { hasData, distress, strong };
 };
 
-// Asset-fit paths are the ones that monetise what the farm already owns. They take
+// Asset-fit paths are the ones that monetize what the farm already owns. They take
 // their multiplier from the intensity × capacity reading, never from turnover alone.
 const ASSET_FIT_MIN = 60;
 const scoredOpps = (rd, fa) => { const d=rd.data||{}; const g=d.goals2||{}; const b=d.baseline||{}; const capMap={zero:0,low:10000,medium:50000,high:200000}; const capLimit=capMap[g.capitalAppetite]!==undefined?capMap[g.capitalAppetite]:200000;
@@ -2536,7 +2536,7 @@ function ChoiceField({ label, value, onChange, options, hint }) {
   ));
 }
 
-// Starting patterns by operation type. Labelled as a starting point and the score carries a
+// Starting patterns by operation type. Labeled as a starting point and the score carries a
 // marker until at least one month has been changed by hand, so nobody accepts one blindly.
 const CALENDAR_PRESETS = [
   { id:"rowcrop", label:"Row crop", cal:[1,1,2,3,3,2,1,2,3,3,2,1] },
@@ -2545,7 +2545,7 @@ const CALENDAR_PRESETS = [
   { id:"orchard", label:"Orchard", cal:[1,1,2,2,2,1,2,3,3,3,1,0] },
 ];
 
-// Phones get a row-per-month layout with four labelled buttons: a 12-cell strip is 19–22px
+// Phones get a row-per-month layout with four labeled buttons: a 12-cell strip is 19–22px
 // per cell on a phone, well under a 44px tap target, and a mis-tap on tap-to-cycle costs
 // three more taps to undo. No horizontal scroll either way.
 const useIsNarrow = (bp = 768) => {
@@ -2614,7 +2614,7 @@ function RD3({ rd, setRData, fa, setFA, goFA }) {
   const cap = capacityOf(d, fa);
   const report = capacityReportOf(d, fa);
   const { financial, assets, human, scores, modes } = report;
-  // Asset counts are Financial Analysis data (they feed its asset utilisation block),
+  // Asset counts are Financial Analysis data (they feed its asset utilization block),
   // so edits here write there; the other sections stay in Revenue Diversification.
   const setCap = (section, key, value) => section === "assets"
     ? setFA(s => ({ ...s, capacity:{ ...(s.capacity||{}), [key]:value } }))
@@ -2630,7 +2630,7 @@ function RD3({ rd, setRData, fa, setFA, goFA }) {
   const allWeak = Object.values(scores).every(s => Number.isFinite(s) && s < 34);
   return (
     <div>
-      <Head eyebrow="Revenue Diversification · Stage 3" title="Human capital, assets & financial capital" sub="Measured, not self-rated. Financial capital derives itself from Financial Analysis, assets come from counts you already know, and labour is a calendar rather than a guess. Every figure here can be compared against a peer group like for like." />
+      <Head eyebrow="Revenue Diversification · Stage 3" title="Human capital, assets & financial capital" sub="Measured, not self-rated. Financial capital derives itself from Financial Analysis, assets come from counts you already know, and labor is a calendar rather than a guess. Every figure here can be compared against a peer group like for like." />
 
       <div style={cardStyle({ borderTop:`4px solid ${T.blue}` })}>
         <LeverHeader cat="risk" score={scores.risk} mode={modes.risk} />
@@ -2649,8 +2649,8 @@ function RD3({ rd, setRData, fa, setFA, goFA }) {
       <div style={cardStyle({ borderTop:`4px solid ${T.dgreen}` })}>
         <LeverHeader cat="asset" score={scores.asset} mode={modes.asset} />
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:12, flexWrap:"wrap", padding:"10px 14px", background:T.bgAlt, borderRadius:8, marginBottom:10 }}>
-          <span style={{ fontSize:12, color:T.fgM, lineHeight:1.5 }}>These counts are shared with Financial Analysis, where they form the capacity row of the asset utilisation block. Enter them in either place.</span>
-          <button type="button" onClick={()=>goFA(5)} style={{ ...btnStyle("outline"), fontSize:11.5, padding:"6px 14px" }}>See asset utilisation reading →</button>
+          <span style={{ fontSize:12, color:T.fgM, lineHeight:1.5 }}>These counts are shared with Financial Analysis, where they form the capacity row of the asset utilization block. Enter them in either place.</span>
+          <button type="button" onClick={()=>goFA(5)} style={{ ...btnStyle("outline"), fontSize:11.5, padding:"6px 14px" }}>See asset utilization reading →</button>
         </div>
         <div style={{ display:"flex", gap:10, flexWrap:"wrap", marginBottom:6 }}>
           {[["hasStorableCrop","We grow a storable crop (grain, beans, hay)"],["ownsTrucks","We own trucks or trailers"]].map(([k,label]) => { const on = cap.assets[k] !== false; return <label key={k} style={{ display:"flex", alignItems:"center", gap:8, fontSize:12.5, color:T.navy, cursor:"pointer", padding:"8px 12px", border:`1px solid ${T.border}`, borderRadius:8, background:on?T.greenL:"#fff" }}><input type="checkbox" checked={on} onChange={e=>setCap("assets",k,e.target.checked)} />{label}</label>; })}
@@ -2673,18 +2673,18 @@ function RD3({ rd, setRData, fa, setFA, goFA }) {
       <div style={cardStyle({ borderTop:`4px solid ${T.tan}` })}>
         <LeverHeader cat="trust" score={scores.trust} mode={modes.trust} />
         <div style={{ fontSize:11, fontWeight:700, color:T.fgS, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:8 }}>Part A · Commitment calendar</div>
-        <p style={{ fontSize:12.5, color:T.fgM, lineHeight:1.55, marginTop:0, marginBottom:12 }}>For labour the real constraint is not a quantity, it is a calendar. What matters is whether the open months are contiguous: a farm with a three-month winter opening can take on work a farm at constant &quot;moderate&quot; cannot.</p>
+        <p style={{ fontSize:12.5, color:T.fgM, lineHeight:1.55, marginTop:0, marginBottom:12 }}>For labor the real constraint is not a quantity, it is a calendar. What matters is whether the open months are contiguous: a farm with a three-month winter opening can take on work a farm at constant &quot;moderate&quot; cannot.</p>
         <CommitmentCalendar calendar={cap.calendar} presetLabel={activePreset ? activePreset.label : null} onCycle={cycleMonth} onSet={setMonth} onPreset={applyPreset} onClear={()=>setCalendar(null)} window={human.window} flatOut={human.flatOut} />
-        <div style={{ fontSize:11, fontWeight:700, color:T.fgS, textTransform:"uppercase", letterSpacing:"0.08em", margin:"22px 0 8px" }}>Part B · Behavioural anchors</div>
+        <div style={{ fontSize:11, fontWeight:700, color:T.fgS, textTransform:"uppercase", letterSpacing:"0.08em", margin:"22px 0 8px" }}>Part B · Behavioral anchors</div>
         <p style={{ fontSize:12.5, color:T.fgM, lineHeight:1.55, marginTop:0, marginBottom:4 }}>Management judgment and relationships cannot be made objective, but they can be anchored to things that are countable.</p>
-        <CountField label={BEHAVIOUR_ITEMS[0].label} value={cap.behaviour.buyerCount ?? null} onChange={v=>setCap("behaviour","buyerCount",v)} />
-        <ChoiceField label={BEHAVIOUR_ITEMS[1].label} value={cap.behaviour.othersRunEnterprise ?? null} onChange={v=>setCap("behaviour","othersRunEnterprise",v)} options={[[true,"Yes"],[false,"No"]]} />
-        <CountField label={BEHAVIOUR_ITEMS[2].label} value={cap.behaviour.decisionMakers ?? null} onChange={v=>setCap("behaviour","decisionMakers",v)} />
-        <ChoiceField label={BEHAVIOUR_ITEMS[3].label} value={cap.behaviour.hiredRecently ?? null} onChange={v=>setCap("behaviour","hiredRecently",v)} options={[[true,"Yes"],[false,"No"]]} />
-        <ChoiceField label={BEHAVIOUR_ITEMS[4].label} value={cap.behaviour.successorInMgmt ?? null} onChange={v=>setCap("behaviour","successorInMgmt",v)} options={[["yes","Yes, in management"],["no","Involved, but labour only"],["none","No successor"]]} />
+        <CountField label={BEHAVIOR_ITEMS[0].label} value={cap.behaviour.buyerCount ?? null} onChange={v=>setCap("behaviour","buyerCount",v)} />
+        <ChoiceField label={BEHAVIOR_ITEMS[1].label} value={cap.behaviour.othersRunEnterprise ?? null} onChange={v=>setCap("behaviour","othersRunEnterprise",v)} options={[[true,"Yes"],[false,"No"]]} />
+        <CountField label={BEHAVIOR_ITEMS[2].label} value={cap.behaviour.decisionMakers ?? null} onChange={v=>setCap("behaviour","decisionMakers",v)} />
+        <ChoiceField label={BEHAVIOR_ITEMS[3].label} value={cap.behaviour.hiredRecently ?? null} onChange={v=>setCap("behaviour","hiredRecently",v)} options={[[true,"Yes"],[false,"No"]]} />
+        <ChoiceField label={BEHAVIOR_ITEMS[4].label} value={cap.behaviour.successorInMgmt ?? null} onChange={v=>setCap("behaviour","successorInMgmt",v)} options={[["yes","Yes, in management"],["no","Involved, but labor only"],["none","No successor"]]} />
         <DerivationRows color={LEVER_META.trust.color} total={human.score} rows={[
           { id:"cal", label:"Commitment calendar (40%)", measure: human.calendarScore === null ? null : `Slack ${cap.calendar ? Math.round(cap.calendar.reduce((s,v)=>s+(3-v),0)/36*100) : 0}%, longest window ${human.window ? human.window.run : 0} mo`, score:human.calendarScore, check: activePreset ? `Unadjusted ${activePreset.label} starting pattern` : null },
-          ...human.rows.map(r => ({ id:r.id, label:r.label.replace(/\?$/,""), measure: r.answered ? (typeof r.value === "boolean" ? (r.value ? "Yes" : "No") : r.id === "successorInMgmt" ? ({ yes:"In management", no:"Labour only", none:"No successor" })[r.value] : String(r.value)) : null, score:r.score })),
+          ...human.rows.map(r => ({ id:r.id, label:r.label.replace(/\?$/,""), measure: r.answered ? (typeof r.value === "boolean" ? (r.value ? "Yes" : "No") : r.id === "successorInMgmt" ? ({ yes:"In management", no:"Labor only", none:"No successor" })[r.value] : String(r.value)) : null, score:r.score })),
         ]} />
       </div>
 
@@ -2791,7 +2791,7 @@ function RD4({ rd, setRData, fa }) {
                 {o.seasonFit >= 1.1 && <span style={{ fontSize:10, fontWeight:700, color:T.dgreen }}>· Fits your open months</span>}
               </div>
                 {o.seasonReason && <div style={{ fontSize:11.5, color:T.amberT, lineHeight:1.45, marginBottom:8, padding:"7px 10px", background:T.amberL, borderRadius:6 }}><span style={{ fontWeight:700 }}>Seasonal fit {o.seasonFit.toFixed(2)}×: </span>{o.seasonReason}</div>}
-                {o.utilReason && <div style={{ fontSize:11.5, color:o.utilMult>1?T.dgreen:T.amberT, lineHeight:1.45, marginBottom:8, padding:"7px 10px", background:o.utilMult>1?T.greenL:T.amberL, borderRadius:6 }}><span style={{ fontWeight:700 }}>Asset utilisation {o.utilMult.toFixed(2)}×: </span>{o.utilReason}</div>}
+                {o.utilReason && <div style={{ fontSize:11.5, color:o.utilMult>1?T.dgreen:T.amberT, lineHeight:1.45, marginBottom:8, padding:"7px 10px", background:o.utilMult>1?T.greenL:T.amberL, borderRadius:6 }}><span style={{ fontWeight:700 }}>Asset utilization {o.utilMult.toFixed(2)}×: </span>{o.utilReason}</div>}
               <div style={{ fontSize:12.5, color:T.fgM, lineHeight:1.5, marginBottom:o.demand||o.watch?8:12 }}>{o.desc}</div>
               {o.demand && <div style={{ fontSize:11.5, color:T.navy, lineHeight:1.45, marginBottom:12 }}><span style={{ fontWeight:700 }}>Why demand is open: </span>{o.demand}</div>}
               {o.watch && <div style={{ fontSize:11.5, color:T.amberT, lineHeight:1.45, marginBottom:12 }}><span style={{ fontWeight:700 }}>Watch: </span>{o.watch}</div>}
@@ -3265,7 +3265,7 @@ function RD8({ rd, fa }) {
 // Which idle weeks and square feet the selected asset paths absorb, and the operating
 // turnover that implies. Custom work rarely earns what the farm's own crop does per
 // machine-week, so the added revenue is taken at half the farm's own rate and the
-// result is labelled indicative.
+// result is labeled indicative.
 const CUSTOM_WORK_RATE = 0.5;
 const assetProjection = (sel, R) => {
   const raw = (R && R.assetUtilization && R.assetUtilization.capacity.raw) || {};
@@ -3454,17 +3454,17 @@ const computeR2 = ({ fa }) => {
   if (ap.basis === "accrual") base += 0.5;
   const sys = (BOOK_SYSTEM.find(s=>s[0]===ap.system)||[])[1] || ap.system;
   return { score:clamp5(base), raw:`${sys}${convReady(ap)?", two balance sheets available":""}`,
-    detail:"Measured from what you actually keep and whether accrual conversion is possible, rather than from an impression of how organised the records are.", confidence:"high" };
+    detail:"Measured from what you actually keep and whether accrual conversion is possible, rather than from an impression of how organized the records are.", confidence:"high" };
 };
 
-// W1, W2 — labour against an enterprise-specific target. The common 11% figure is
+// W1, W2 — labor against an enterprise-specific target. The common 11% figure is
 // a row-crop number; against it a well-run orchard at 24.8% would score 1.0.
 const computeW = ({ fa, ratios }) => {
   if (!ratios.hasData || ratios.laborEfficiency === null) return null;
   const { target, basis } = laborTargetFor(fa);
   const inv = target / (ratios.laborEfficiency/100);
   const score = band5(inv, [[1.25,4.6],[1.0,3.8],[0.77,2.8],[0.59,1.8],[0,1.0]]);
-  return { score, raw:`Labour at ${ratios.laborEfficiency.toFixed(1)}% of revenue${ratios.laborProductivity?`, ${fmt$(ratios.laborProductivity)} per FTE`:""}`,
+  return { score, raw:`Labor at ${ratios.laborEfficiency.toFixed(1)}% of revenue${ratios.laborProductivity?`, ${fmt$(ratios.laborProductivity)} per FTE`:""}`,
     detail:`${inv >= 1 ? "Within" : "Above"} the ${basis}.`,
     confidence: lowAccounting(fa) ? "low" : ratios.fte > 0 ? "high" : "medium" };
 };
@@ -3662,7 +3662,7 @@ const AP_DETAIL = {
     vm:"Find the income streams your assets, people, and balance sheet can actually support.",
     why:"this is a value area. New revenue reduces concentration risk faster than most improvements, so it outranks several lower scores.",
     finds:[
-      ["s","STRENGTH","Underused capacity already exists","Equipment, storage, and labour are not fully utilised across the season, which is the raw material for a second income line.","From your assessment · Ventures beyond production (10) scored 3.1 / 5"],
+      ["s","STRENGTH","Underused capacity already exists","Equipment, storage, and labor are not fully utilized across the season, which is the raw material for a second income line.","From your assessment · Ventures beyond production (10) scored 3.1 / 5"],
       ["w","WEAKNESS","Income remains concentrated","Most revenue traces to a small number of buyers and a single production system.","From your assessment · Income diversification (07) scored 2.2 / 5"],
     ],
     synth:"The capacity is there. What is missing is a ranked, farm-specific view of which path to take first.",
@@ -3785,7 +3785,7 @@ function NoProfileView({ summary, onFields, onError }) {
           <div style={{ fontSize:12.5, color:T.fg, marginBottom:3 }}>{s.raw}</div>
           <div style={{ fontSize:11.5, color:T.fgS, lineHeight:1.5 }}>{s.detail} This would adjust an assessment score. Without one, it stands as an observation rather than a rating.</div>
         </div>
-      )) : <div style={{ fontSize:13.5, fontStyle:"italic", color:T.fgS }}>Nothing yet. Labour, enterprise tracking, conversion readiness and asset turnover indicators appear as the Financial Analysis module fills in.</div>}
+      )) : <div style={{ fontSize:13.5, fontStyle:"italic", color:T.fgS }}>Nothing yet. Labor, enterprise tracking, conversion readiness and asset turnover indicators appear as the Financial Analysis module fills in.</div>}
     </div>
 
     <div style={cardStyle()}>
@@ -4254,7 +4254,7 @@ function FarmProfilePage({ profile, setProfile, fa, rd, goFA, goRD, goRisk, goLe
             <div style={{ fontSize:12.5, color:T.fgM, marginBottom:applied.length?12:0, lineHeight:1.55 }}>
               {applied.length
                 ? `${applied.length} of ${MFP_COVERAGE.total} questions carry a metric from your module data. Where the question literally asks for a number the metric replaces the rating; elsewhere it can lift the rating by one band or drop it by two. Your assessed scores are kept throughout.`
-                : "A profile is loaded but no module data yet touches a question. Metrics appear as Financial Analysis fills in: enterprise revenue, the accounting profile, labour, tracking and the balance sheet."}
+                : "A profile is loaded but no module data yet touches a question. Metrics appear as Financial Analysis fills in: enterprise revenue, the accounting profile, labor, tracking and the balance sheet."}
             </div>
             {applied.map(([q,o]) => (
               <div key={q} style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", gap:12, flexWrap:"wrap", padding:"8px 0", borderBottom:`1px solid ${T.div}` }}>
@@ -4445,7 +4445,7 @@ const READINESS_TIERS = {
     rec:"Take the output to your attorney, accountant, and lender. This module has done its job." },
 };
 
-// Tier is derived from process state, never from a judgement about the family.
+// Tier is derived from process state, never from a judgment about the family.
 const legacyTier = (leg) => {
   const d = leg.data || {};
   const t = d.transfers || {};
@@ -4453,7 +4453,7 @@ const legacyTier = (leg) => {
   const hasSuccessor = d.successorStatus === "identified" || d.successorStatus === "working";
   const noSuccessorPath = d.successorStatus === "none" && !!d.noSuccessorPath;
   const identityAnswered = !!(d.nextChapterWeek && d.nextChapterRole);
-  const householdsDone = !!d.householdModelled;
+  const householdsDone = !!d.householdModeled;
   const toldKey = ["successor","seniorSpouse","offFarm"].every(k => { const v=(d.knows||{})[k]; return v === 2 || v === 3; });
   const fairWritten = (d.fairParagraph||"").trim().length > 40;
   const contingenciesDone = CONTINGENCIES.filter(c => ((d.contingency||{})[c.id]||"").trim().length > 3).length >= 3;
@@ -4575,7 +4575,7 @@ const legRow = (label, children, sub) => {
 //
 // WHAT IS NOT HERE: live USDA SDA soil queries and live NASS ingestion. The spec
 // is explicit that both belong in a scheduled batch job writing to our own table,
-// which needs a backend this app does not have yet. Benchmarks below are labelled
+// which needs a backend this app does not have yet. Benchmarks below are labeled
 // placeholders and every one is user-overridable. Provenance records which is which,
 // so a placeholder can never be mistaken for a USDA figure.
 
@@ -4661,7 +4661,7 @@ const valueParcel = (p) => {
   const capRate = parseFloat(p.capOverride) ? parseFloat(p.capOverride)/100 : derivedCap;
   const capDerivation = parseFloat(p.capOverride) ? "user_supplied" : "derived_from_state_baseline";
 
-  // Method B — income capitalisation. CRP uses the contract payment as the stream.
+  // Method B — income capitalization. CRP uses the contract payment as the stream.
   let methodB = null;
   if (cls.methods === "both" && capRate > 0) methodB = (cashRent * tillable) / capRate;
   if (cls.methods === "incomeOnly" && capRate > 0) {
@@ -4845,7 +4845,7 @@ const SUCC_STAGES = [
 function LEG0({ leg, setLegData }) {
   const d = leg.data || {};
   const set = (key) => (event) => setLegData({ [key]: event.target.value });
-  return <div><Head eyebrow="Legacy · Stage 1" title="Before you start" sub="If this feels late, awkward, or harder than it should, that is normal. Most families arrive here because something made the conversation impossible to keep avoiding." /><div style={cardStyle()}><div style={cardLblStyle()}>What families recognise themselves in</div>{LEG_NORMALIZE.map((item) => <div key={item.tag} style={{ borderTop:`1px solid ${T.div}`, padding:"14px 0" }}><div style={{ color:T.fgS, fontSize:10.5, fontWeight:700, letterSpacing:".12em" }}>{item.tag}</div><h3 style={{ color:T.navy, fontSize:17, margin:"5px 0 4px" }}>{item.head}</h3><p style={{ color:T.fgM, fontSize:13.5, lineHeight:1.6, margin:0 }}>{item.body}</p></div>)}</div><div style={cardStyle()}><div style={cardLblStyle()}>Optional, private starting point</div>{legRow("What made you open this today?", <textarea style={inputStyle({ minHeight:70 })} value={d.startedWhy || ""} onChange={set("startedWhy")} placeholder="A change, a worry, a conversation, or simply that it is time." />)}{legRow("What would make this feel useful rather than intrusive?", <textarea style={inputStyle({ minHeight:70 })} value={d.usefulNotIntrusive || ""} onChange={set("usefulNotIntrusive")} placeholder="Optional. This stays private and is not included in any output." />)}</div></div>;
+  return <div><Head eyebrow="Legacy · Stage 1" title="Before you start" sub="If this feels late, awkward, or harder than it should, that is normal. Most families arrive here because something made the conversation impossible to keep avoiding." /><div style={cardStyle()}><div style={cardLblStyle()}>What families recognize themselves in</div>{LEG_NORMALIZE.map((item) => <div key={item.tag} style={{ borderTop:`1px solid ${T.div}`, padding:"14px 0" }}><div style={{ color:T.fgS, fontSize:10.5, fontWeight:700, letterSpacing:".12em" }}>{item.tag}</div><h3 style={{ color:T.navy, fontSize:17, margin:"5px 0 4px" }}>{item.head}</h3><p style={{ color:T.fgM, fontSize:13.5, lineHeight:1.6, margin:0 }}>{item.body}</p></div>)}</div><div style={cardStyle()}><div style={cardLblStyle()}>Optional, private starting point</div>{legRow("What made you open this today?", <textarea style={inputStyle({ minHeight:70 })} value={d.startedWhy || ""} onChange={set("startedWhy")} placeholder="A change, a worry, a conversation, or simply that it is time." />)}{legRow("What would make this feel useful rather than intrusive?", <textarea style={inputStyle({ minHeight:70 })} value={d.usefulNotIntrusive || ""} onChange={set("usefulNotIntrusive")} placeholder="Optional. This stays private and is not included in any output." />)}</div></div>;
 }
 
 // ── Stage 2 — The people ───────────────────────────────────────────────────────
@@ -5101,7 +5101,7 @@ function LEG6({ leg, setLegData, fa }) {
         {legRow("Which of these is worth exploring, and what is your reaction to the rest?",
           <textarea style={inputStyle({ minHeight:70 })} value={v("structureNotes")} onChange={set("structureNotes")} placeholder="" />)}
         <label style={{ display:"flex", alignItems:"center", gap:9, marginTop:6, cursor:"pointer", fontSize:13.5, color:T.fgM }}>
-          <input type="checkbox" checked={!!d.householdModelled} onChange={e=>setLegData({ householdModelled: e.target.checked })} />
+          <input type="checkbox" checked={!!d.householdModeled} onChange={e=>setLegData({ householdModeled: e.target.checked })} />
           We have actually run these numbers, not just estimated them
         </label>
       </div>
@@ -5118,7 +5118,7 @@ function LEG7({ leg, setLegData }) {
   const done = SUCCESSOR_EXPOSURE.length - gaps.length;
   return (
     <div>
-      <Head eyebrow="Legacy · Stage 8" title="Successor readiness" sub="An exposure checklist, not a competence judgement. The question is only whether they have done a thing yet, and every unchecked box is a specific decision to hand over this year." />
+      <Head eyebrow="Legacy · Stage 8" title="Successor readiness" sub="An exposure checklist, not a competence judgment. The question is only whether they have done a thing yet, and every unchecked box is a specific decision to hand over this year." />
       <Flag type="info">This is a curriculum, not a report card. The senior generation is being asked to hand over specific decisions, which is a much easier ask than handing over "management".</Flag>
       <div style={cardStyle()}>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:12, gap:12, flexWrap:"wrap" }}>
@@ -5407,7 +5407,7 @@ function LEG12({ leg, setLegData, profile }) {
 
   return (
     <div>
-      <Head eyebrow="Legacy · Stage 13" title="Parcels and land valuation" sub="A value for every parcel the family owns. That number flows into estate size, buy-sell funding, insurance sizing, and the equalisation maths between heirs, so if it is wrong everything downstream is wrong." />
+      <Head eyebrow="Legacy · Stage 13" title="Parcels and land valuation" sub="A value for every parcel the family owns. That number flows into estate size, buy-sell funding, insurance sizing, and the equalization maths between heirs, so if it is wrong everything downstream is wrong." />
 
       {!ready && (
         <Flag type="warn">The readiness stages put this family at {READINESS_TIERS[tierKey].label.toLowerCase()}. You can value parcels here, but the numbers will sit in front of decisions that have not been made yet. {READINESS_TIERS[tierKey].rec}</Flag>
@@ -5509,7 +5509,7 @@ function LEG12({ leg, setLegData, profile }) {
                       <div style={{ fontSize:10.5, letterSpacing:"0.13em", textTransform:"uppercase", color:T.fgS, marginBottom:10 }}>Two methods, compared</div>
                       <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:12 }}>
                         {[["Market comparison", r.methodA, "Benchmark per acre, indexed by soil productivity"],
-                          ["Income capitalisation", r.methodB, "County cash rent divided by the cap rate"],
+                          ["Income capitalization", r.methodB, "County cash rent divided by the cap rate"],
                           ["Divergence", r.divergence!=null ? Math.round(r.divergence*100)+"%" : null, "How far apart the two methods land"]].map(([lab,val,sub],k)=>(
                           <div key={k}>
                             <div style={{ fontSize:11, color:T.fgS, marginBottom:3 }}>{lab}</div>
@@ -5720,7 +5720,7 @@ function SUCC4({ leg, setSucc }) {
           <div style={{ background:T.bgAlt, borderRadius:8, padding:"14px 17px", marginTop:4 }}>
             <div style={{ fontSize:11, color:T.fgS, marginBottom:3 }}>Cumulative contribution, before any interest</div>
             <div style={{ fontSize:26, fontWeight:600, color:T.navy }}>{fmt$(total)}</div>
-            <div style={{ fontSize:12, color:T.fgM, marginTop:6, lineHeight:1.6 }}>An estimate, not a claim. Its value is that it turns an unspoken sense of being owed into a figure the family can look at together, and it is one of the recognised approaches to the fair-versus-equal problem.</div>
+            <div style={{ fontSize:12, color:T.fgM, marginTop:6, lineHeight:1.6 }}>An estimate, not a claim. Its value is that it turns an unspoken sense of being owed into a figure the family can look at together, and it is one of the recognized approaches to the fair-versus-equal problem.</div>
           </div>
         )}
         {legRow("Other contributions that are not wages",
@@ -5901,7 +5901,7 @@ function LegCompare({ leg, setLegData, setSucc }) {
           <li>If a third party would help, this page is the agenda to hand them.</li>
         </ol>
       </div>
-      <Flag type="info">Nothing here is scored and nothing is stored as a judgement about either of you. If it would be more useful to answer again after talking, do that. The point is the conversation, not the record.</Flag>
+      <Flag type="info">Nothing here is scored and nothing is stored as a judgment about either of you. If it would be more useful to answer again after talking, do that. The point is the conversation, not the record.</Flag>
     </div>
   );
 }
@@ -6059,7 +6059,7 @@ const visEyebrow = (stage) => `Strategic vision · ${VIS_STEPS[visStepIndex(stag
 
 // The four tests. The first two sort strengths into kinds; none of the outcomes is a fail.
 const VIS_TESTS = [
-  { id:"neighbour", label:"Could a good neighbor match it?",
+  { id:"neighbor", label:"Could a good neighbor match it?",
     q:"If a well-run operation nearby set out to do this as well as you do, could they?",
     fail:"yes", failVerdict:"competency",
     failNote:"Then this is a core competency rather than a competitive advantage. It is still a real strength and losing it would hurt. It just is not the thing that sets you apart." },
@@ -6177,9 +6177,9 @@ const visSeedItems = (profile) => {
 const visVerdictOf = (item) => {
   const t = item.tests || {};
   if (t.absence === "no") return "personal";
-  if (t.neighbour === "yes") return "competency";
-  if (item.kind !== "goal" && t.neighbour && t.absence && !(t.evidence||"").trim()) return "evidence";
-  if (t.neighbour && t.absence) return "advantage";
+  if (t.neighbor === "yes") return "competency";
+  if (item.kind !== "goal" && t.neighbor && t.absence && !(t.evidence||"").trim()) return "evidence";
+  if (t.neighbor && t.absence) return "advantage";
   return "untested";
 };
 
@@ -6496,7 +6496,7 @@ function VIS1({ vis, setVis, profile, setProfile, goProfile }) {
         const verdict = visVerdictOf(it);
         const v = VIS_VERDICTS[verdict];
         const isGoal = it.kind === "goal";
-        const tests = VIS_TESTS.filter(x => isGoal ? x.id === "evidence" : (it.kind === "value" ? x.id !== "neighbour" : x.id !== "cost"));
+        const tests = VIS_TESTS.filter(x => isGoal ? x.id === "evidence" : (it.kind === "value" ? x.id !== "neighbor" : x.id !== "cost"));
         return (
           <div key={it.id} style={cardStyle(verdict==="personal" ? { borderLeft:`3px solid ${T.amber}` } : verdict==="competency" ? { borderLeft:`3px solid ${T.blue}` } : verdict==="advantage" ? { borderLeft:`3px solid ${T.moss}` } : {})}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", gap:12, flexWrap:"wrap", marginBottom:4 }}>
@@ -7612,8 +7612,8 @@ function DataControls({ state, savedAt, storageOk, signedIn, onImport, onImportP
 const GENERIC_FARM_SWOT = {
   swotStrengths: "Owned land base and established equity position. Multi-generational operating knowledge and a known local reputation. Long-standing relationships with buyers, lenders, and suppliers. Equipment and infrastructure already in place and paid down.",
   swotWeaknesses: "Income concentrated in a small number of commodities and buyers. Records kept for tax filing rather than management decisions. No documented succession or transition plan. Limited visibility into cost and margin at the enterprise level.",
-  swotOpportunities: "Underused equipment, storage, and labour capacity across the season. Local and regional demand for direct-marketed or value-added product. Conservation and energy programs that pay for practices already underway. Adjacent ventures that use existing assets without buying land.",
-  swotThreats: "Margin compression as supply chain concentration continues. Input cost and interest rate volatility. Weather variability and more frequent extreme events. An aging operator base and thin local labour availability.",
+  swotOpportunities: "Underused equipment, storage, and labor capacity across the season. Local and regional demand for direct-marketed or value-added product. Conservation and energy programs that pay for practices already underway. Adjacent ventures that use existing assets without buying land.",
+  swotThreats: "Margin compression as supply chain concentration continues. Input cost and interest rate volatility. Weather variability and more frequent extreme events. An aging operator base and thin local labor availability.",
 };
 
 
@@ -7644,7 +7644,7 @@ configureRecords({ generic: GENERIC_FARM_FINANCIALS, convReady, nfiOf: (f) => fa
 
 const VisionInlineVisual = ({ stageLabel }) => <div style={{ margin:"4px 0 26px", borderRadius:16, overflow:"hidden", border:`1px solid ${T.div}`, background:T.bgAlt }}><img src="/strategic-vision-roadmap.png" alt="View from a family office window over a diversified farm enterprise with crops, livestock, trucking, a farm store, and construction yard" style={{ display:"block", width:"100%", height:"auto", aspectRatio:"6 / 1", maxHeight:240, objectFit:"cover", objectPosition:"center 58%" }} /><div style={{ display:"flex", justifyContent:"space-between", gap:10, padding:"10px 14px", color:T.fgS, fontSize:11.5 }}><span>{stageLabel}</span><span style={{ color:T.green, fontWeight:700 }}>Vision in progress</span></div></div>;
 
-// A module app always opens on its own module; the hub honours ?module= links
+// A module app always opens on its own module; the hub honors ?module= links
 // from the module apps and otherwise resumes where the record left off.
 const LINKED_MODULE = requestedModule(KNOWN_MODULES);
 const START_MODULE = HOME_MODULE || LINKED_MODULE || "vision";
@@ -7658,7 +7658,14 @@ export default function App() {
   const [savedAt, setSavedAt] = useState(null);
   const [storageOk] = useState(() => storageAvailable());
   const [schemaWarn, setSchemaWarn] = useState(false);
-  const [fa, setFA] = useState({ stage:1, accounting:{}, enterprises:[], goals:{}, wholeFarm:{}, ratioVals:{}, s3vals:{ ...GENERIC_FARM_FINANCIALS }, s4bench:{}, s5:{}, actionChecked:{} });
+  const [fa, setFARaw] = useState({ stage:1, accounting:{}, enterprises:[], goals:{}, wholeFarm:{}, ratioVals:{}, s3vals:{ ...GENERIC_FARM_FINANCIALS }, s4bench:{}, s5:{}, actionChecked:{} });
+  // Tracks the furthest stage reached, and only for farms that already have a records object.
+  const setFA = useCallback((update) => setFARaw(prev => {
+    const next = typeof update === "function" ? update(prev) : update;
+    return next && next.records && (next.stage || 0) > (next.records.reachedStage || 0)
+      ? { ...next, records:{ ...next.records, reachedStage:next.stage } }
+      : next;
+  }), []);
   const [rd, setRD] = useState({ stage:1, data:{} });
   const [risk, setRisk] = useState({ stage:1, answers:{} });
   const [ts, setTs] = useState(TS_DEFAULT);
@@ -7721,9 +7728,9 @@ export default function App() {
     }
     const localIsOwn = !!local && (!local.ownerId || local.ownerId === accountId);
     if (local && !localIsOwn) resetAll();
-    let cancelled = false;
+    let canceled = false;
     Promise.all([loadSavedWork(), loadFarm()]).then(([serverRecord, farmData]) => {
-      if (cancelled) return;
+      if (canceled) return;
       const localSavedAt = localIsOwn ? local.savedAt : null;
       if (serverRecord && (!localSavedAt || new Date(serverRecord.savedAt) > new Date(localSavedAt))) {
         applyRecord(serverRecord);
@@ -7732,7 +7739,7 @@ export default function App() {
       setEntitlements(farmData?.entitlements || []);
       setAccountReadyFor(accountId);
     });
-    return () => { cancelled = true; };
+    return () => { canceled = true; };
   }, [restored, sessionPending, accountId]);
 
   // Autosave, debounced so it does not write on every keystroke.
@@ -7903,7 +7910,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
         const bits = [sn?.totalAssets ? `assets $${Math.round(sn.totalAssets).toLocaleString()}` : null, sn?.totalLiab ? `liabilities $${Math.round(sn.totalLiab).toLocaleString()}` : null].filter(Boolean).join(", ");
         return `Read as a balance sheet${balance.twoColumn ? " with beginning and end-of-year columns" : ""} (${bits || "totals not found"}). ${filled.length ? `${filled.length} balance sheet inputs filled in the Ratio deep dive.` : "Ratio deep dive already had hand-entered balance sheet figures, so nothing was overwritten."}`;
       }
-      if (!summary.amountCol) return `Stored. No figures recognised: columns found were ${summary.headers.length ? summary.headers.map(h => `“${h}”`).join(", ") : "empty"}.`;
+      if (!summary.amountCol) return `Stored. No figures recognized: columns found were ${summary.headers.length ? summary.headers.map(h => `“${h}”`).join(", ") : "empty"}.`;
       const kind = summary.layout === "budget" ? "budget" : "transaction export";
       const totals = summary.layout === "budget" ? `income $${Math.round(summary.inflow).toLocaleString()}, expenses $${Math.round(summary.outflow).toLocaleString()}` : `in $${Math.round(summary.inflow).toLocaleString()}, out $${Math.round(summary.outflow).toLocaleString()}`;
       const target = filled.includes("annualIncome") || filled.includes("annualExpenses") ? "Annual operating budget and working capital filled in Stage 4." : filled.length ? "Working capital filled in Stage 4." : "Stage 4 already had hand-entered figures, so nothing was overwritten; use the buttons there to replace them.";
