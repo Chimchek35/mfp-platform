@@ -1,4 +1,4 @@
-import { Children, Fragment, isValidElement, useState, useMemo, useRef, useEffect } from "react";
+import { Children, Fragment, isValidElement, useState, useMemo, useRef, useEffect, useCallback } from "react";
 import { loadSavedWork, loadFarm, syncSavedWork, syncFarmContracts, resetFarmSyncCache } from "./backend.js";
 import { useSession } from "./auth-client.js";
 import AccountMenu from "./AccountMenu.jsx";
@@ -7658,7 +7658,14 @@ export default function App() {
   const [savedAt, setSavedAt] = useState(null);
   const [storageOk] = useState(() => storageAvailable());
   const [schemaWarn, setSchemaWarn] = useState(false);
-  const [fa, setFA] = useState({ stage:1, accounting:{}, enterprises:[], goals:{}, wholeFarm:{}, ratioVals:{}, s3vals:{ ...GENERIC_FARM_FINANCIALS }, s4bench:{}, s5:{}, actionChecked:{} });
+  const [fa, setFARaw] = useState({ stage:1, accounting:{}, enterprises:[], goals:{}, wholeFarm:{}, ratioVals:{}, s3vals:{ ...GENERIC_FARM_FINANCIALS }, s4bench:{}, s5:{}, actionChecked:{} });
+  // Tracks the furthest stage reached, and only for farms that already have a records object.
+  const setFA = useCallback((update) => setFARaw(prev => {
+    const next = typeof update === "function" ? update(prev) : update;
+    return next && next.records && (next.stage || 0) > (next.records.reachedStage || 0)
+      ? { ...next, records:{ ...next.records, reachedStage:next.stage } }
+      : next;
+  }), []);
   const [rd, setRD] = useState({ stage:1, data:{} });
   const [risk, setRisk] = useState({ stage:1, answers:{} });
   const [ts, setTs] = useState(TS_DEFAULT);
@@ -7693,14 +7700,6 @@ export default function App() {
     if (leaveFor) { window.location.assign(leaveFor); return; }
     setModuleState(next);
   };
-
-  // Records only exist once the farm has seen the records check, so this never creates them.
-  useEffect(() => {
-    const reached = fa.records?.reachedStage || 0;
-    if (fa.records && (fa.stage || 0) > reached) {
-      setFA(f => (f.records && (f.stage || 0) > (f.records.reachedStage || 0) ? { ...f, records:{ ...f.records, reachedStage:f.stage } } : f));
-    }
-  }, [fa.stage, fa.records]);
 
   // Restore the local record first, then prefer a signed-in server record when available.
   useEffect(() => {
