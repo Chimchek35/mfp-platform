@@ -334,7 +334,14 @@ export function Meetings({ ui, team, update }) {
 }
 
 // ── 8. Coverage ─────────────────────────────────────────────────────────────
-export function Coverage({ ui, team, update, labor }) {
+const roleKey = (s) => String(s || "").trim().toLowerCase();
+
+function reliefFor(laborSaving, p) {
+  const keys = [roleKey(p.role), roleKey(p.name)].filter(Boolean);
+  return (laborSaving || []).filter((l) => keys.includes(roleKey(l.relievesRole)));
+}
+
+export function Coverage({ ui, team, update, labor, laborSaving = [] }) {
   const { T, cardStyle, cardLblStyle, Flag, Head } = ui;
   const roles = coverableRoles(team.people);
   const set = (id, patch) => update({ coverage: { ...team.coverage, [id]: { ...(team.coverage[id] || {}), ...patch, reviewed: true } } });
@@ -370,8 +377,21 @@ export function Coverage({ ui, team, update, labor }) {
             {check(p, "hard", "Hard to fill locally")}
           </div>
           {coverageOf(team, p).atRisk && <div style={{ ...wrap, marginTop: 10 }}>{check(p, "soon", "Needed within the next 12 months")}</div>}
+          {reliefFor(laborSaving, p).map((l, i) => (
+            <p key={i} style={{ fontSize: 13.5, color: T.fgM, margin: "10px 0 0", lineHeight: 1.5 }}>
+              Adjustment: <strong style={{ color: T.fg }}>{l.item}</strong> ({l.status || "planned"}) {l.hoursSaved ? `saves about ${l.hoursSaved} hours a year in this role` : "takes some work off this role"}. From Adoption and Efficiency, entered by the farmer.
+            </p>
+          ))}
         </div>
       ))}
+      {laborSaving.some((l) => !l.relievesRole) && (
+        <div style={cardStyle({ padding: "14px 18px" })}>
+          <div style={cardLblStyle()}>Labor-saving adoptions not tied to a role</div>
+          {laborSaving.filter((l) => !l.relievesRole).map((l, i) => (
+            <p key={i} style={{ fontSize: 13.5, color: T.fgM, margin: i ? "6px 0 0" : 0 }}>{l.item} ({l.status || "planned"}){l.hoursSaved ? `, about ${l.hoursSaved} hours a year` : ""}. Name the role it relieves in Adoption and Efficiency to show it here.</p>
+          ))}
+        </div>
+      )}
       {singlePersonRoles(team).length > 0 && (
         <Provider ui={ui} kind="Pilot partner" title="Gripp">Gripp helps turn what one person knows into written, step-by-step procedures, so {singlePersonRoles(team).map((p) => p.role || p.name).join(", ")} can be covered when that person is away.</Provider>
       )}

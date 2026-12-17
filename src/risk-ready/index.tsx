@@ -3,7 +3,7 @@ import './frr.css'
 
 import { useCallback, useMemo } from 'react'
 import { StoreProvider, hydratePlan } from './lib/store'
-import { seedPlanFromMfp, type MfpFinancialLike, type MfpProfileLike, type MfpTeamLike } from './lib/prefill'
+import { seedPlanFromMfp, type MfpFinancialLike, type MfpProfileLike, type MfpTeamLike, type MfpAdoptionLike } from './lib/prefill'
 import { planProgress } from './lib/progress'
 import { STEPS } from './lib/steps'
 import type { FarmState } from './lib/types'
@@ -28,18 +28,19 @@ interface ModuleProps {
   profile?: MfpProfileLike | null
   fa?: MfpFinancialLike | null
   team?: MfpTeamLike | null
+  adoption?: MfpAdoptionLike | null
 }
 
 /** Resolves the plan the module should render: the saved plan, or a seed from the farm profile. */
-export function resolvePlan(risk: RiskRecord, profile?: MfpProfileLike | null, fa?: MfpFinancialLike | null, team?: MfpTeamLike | null): FarmState {
-  return risk?.plan ? hydratePlan(risk.plan) : seedPlanFromMfp(profile, fa, team)
+export function resolvePlan(risk: RiskRecord, profile?: MfpProfileLike | null, fa?: MfpFinancialLike | null, team?: MfpTeamLike | null, adoption?: MfpAdoptionLike | null): FarmState {
+  return risk?.plan ? hydratePlan(risk.plan) : seedPlanFromMfp(profile, fa, team, adoption)
 }
 
-function useRiskStore({ risk, setRisk, profile, fa, team }: ModuleProps) {
-  const plan = useMemo(() => resolvePlan(risk, profile, fa, team), [risk, profile, fa, team])
+function useRiskStore({ risk, setRisk, profile, fa, team, adoption }: ModuleProps) {
+  const plan = useMemo(() => resolvePlan(risk, profile, fa, team, adoption), [risk, profile, fa, team, adoption])
   const onChange = useCallback(
-    (fn: (s: FarmState) => FarmState) => setRisk((r) => ({ ...r, plan: fn(resolvePlan(r, profile, fa, team)) })),
-    [setRisk, profile, fa, team],
+    (fn: (s: FarmState) => FarmState) => setRisk((r) => ({ ...r, plan: fn(resolvePlan(r, profile, fa, team, adoption)) })),
+    [setRisk, profile, fa, team, adoption],
   )
   return { plan, onChange }
 }

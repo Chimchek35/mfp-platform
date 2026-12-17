@@ -6,7 +6,7 @@
 
 export const CONTRACT_VERSION = 1;
 
-export const MODULES = ["vision", "financial", "revenue", "risk", "legacy", "eagle-eye", "team"];
+export const MODULES = ["vision", "financial", "revenue", "risk", "legacy", "eagle-eye", "team", "adoption"];
 
 // Strategic Vision is free. Everything else is a purchase, and some purchases
 // require others first (Revenue Diversification builds on Financial Analysis).
@@ -18,6 +18,8 @@ export const PRODUCTS = {
   risk: { label: "Risk Ready", free: false, requires: [] },
   legacy: { label: "Legacy Acres", free: false, requires: [] },
   team: { label: "Team and Structure", free: false, requires: [] },
+  // No Financial Analysis requirement: the qualitative path works without it.
+  adoption: { label: "Adoption and Efficiency", free: false, requires: [] },
 };
 
 export const PAID_PRODUCTS = Object.keys(PRODUCTS).filter((key) => !PRODUCTS[key].free);
@@ -39,6 +41,8 @@ export const OFFERS = {
     description: "Transition planning for senior and successor generations, side by side." },
   team: { label: "Team and Structure", grants: ["team"], priceInCents: 9900, mode: "payment",
     description: "Who is here, who decides what, and who does the work in three years." },
+  adoption: { label: "Adoption and Efficiency", grants: ["adoption"], priceInCents: 9900, mode: "payment",
+    description: "Review what you already adopted and test new investments before you sign." },
 };
 
 // The offers worth showing for a locked product, given what the user already owns.
@@ -172,5 +176,43 @@ export function teamContract(ts = {}, { totalStages, tracks = {} } = {}) {
       stage: Number(ts.stage) || 1,
     },
     completed: !!totalStages && Number(ts.stage) >= totalStages,
+  };
+}
+
+// Adoption and Efficiency. `results` carries what the module computed (path,
+// gate results, labor-saving items) so the contract always matches the screen.
+const PATHS = ["full", "preliminary", "qualitative"];
+const VERDICTS = ["go", "go-if", "not-now"];
+const REVIEW = ["scale", "keep", "fix", "cut"];
+const FIT = ["supports", "neutral", "against"];
+const pick = (value, allowed) => (allowed.includes(value) ? value : null);
+export function adoptionContract(ae = {}, { totalStages, results = {} } = {}) {
+  const inventory = (Array.isArray(ae.inventory) ? ae.inventory : []).filter((i) => text(i?.item, 160)).slice(0, 60);
+  const review = ae.review || {};
+  const fit = ae.fit || {};
+  const gate = (Array.isArray(results.gate) ? results.gate : []).slice(0, 3);
+  return {
+    data: {
+      path: pick(results.path, PATHS) || "qualitative",
+      inventory: inventory.map((i) => ({
+        item: text(i.item, 160), type: text(i.type, 20), year: num(i.year), cost: num(i.cost), purpose: text(i.purpose, 300),
+        verdict: pick(review[i.id]?.verdict, REVIEW), fit: pick(fit[i.id], FIT),
+      })),
+      gateResults: gate.map((g) => ({
+        candidate: text(g.name, 160), upfrontCost: num(g.cost), annualBenefit: num(g.benefit), usefulLife: num(g.life),
+        paybackYears: num(g.payback), roi: num(g.roi), npv: num(g.npv), stressNpv: num(g.stressNpv),
+        paysUnderStress: typeof g.paysUnderStress === "boolean" ? g.paysUnderStress : null,
+        dscrAfter: num(g.carry?.dscrAfter ?? g.dscrAfter), workingCapitalAfter: num(g.carry?.wcAfter ?? g.wcAfter),
+        verdict: pick(g.verdict, VERDICTS), condition: text(g.condition, 300) || null, preliminary: !!g.preliminary,
+        reasons: (Array.isArray(g.reasons) ? g.reasons : []).map((r) => text(r, 300)).filter(Boolean).slice(0, 6),
+      })),
+      approvedInvestments: gate.filter((g) => g.verdict === "go").map((g) => ({ name: text(g.name, 160), type: text(g.type, 20), cost: num(g.cost) })),
+      laborSavingAdoptions: (Array.isArray(results.laborSaving) ? results.laborSaving : []).slice(0, 20).map((l) => ({
+        item: text(l.item, 160), hoursSaved: num(l.hoursSaved), relievesRole: text(l.relievesRole, 120) || null, status: text(l.status, 20) || null,
+      })),
+      nextReviewDate: text(ae.nextReviewDate, 20) || null,
+      stage: Number(ae.stage) || 1,
+    },
+    completed: !!totalStages && Number(ae.stage) >= totalStages,
   };
 }

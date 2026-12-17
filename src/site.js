@@ -13,17 +13,18 @@ export const HUB_URL = clean(env.VITE_HUB_URL);
 // Every API call goes to the hub, which owns auth, data, and billing.
 export const apiUrl = (path) => `${HUB_URL}${path}`;
 
-const SITE_OF_MODULE = { fa: "financial", rd: "revenue", risk: "risk", ts: "team", "eagle-eye": "eagle-eye" };
+const SITE_OF_MODULE = { fa: "financial", rd: "revenue", risk: "risk", ts: "team", ae: "adoption", "eagle-eye": "eagle-eye" };
 const SITE_URLS = {
   financial: clean(env.VITE_FINANCIAL_URL),
   revenue: clean(env.VITE_REVENUE_URL),
   risk: clean(env.VITE_RISK_URL),
   team: clean(env.VITE_TEAM_URL),
+  adoption: clean(env.VITE_ADOPTION_URL),
   "eagle-eye": clean(env.VITE_EAGLE_EYE_URL),
 };
 const LEGACY_EXTERNAL = !!clean(env.VITE_LEGACY_URL);
 
-const HOME_OF_SITE = { financial: "fa", revenue: "rd", risk: "risk", team: "ts", "eagle-eye": "eagle-eye" };
+const HOME_OF_SITE = { financial: "fa", revenue: "rd", risk: "risk", team: "ts", adoption: "ae", "eagle-eye": "eagle-eye" };
 export const HOME_MODULE = HOME_OF_SITE[SITE] || null;
 
 export const SITE_TITLE = {
@@ -32,6 +33,7 @@ export const SITE_TITLE = {
   revenue: "Revenue Diversification · Maximum Farm Potential",
   risk: "Risk Ready · Maximum Farm Potential",
   team: "Team and Structure · Maximum Farm Potential",
+  adoption: "Adoption and Efficiency · Maximum Farm Potential",
   "eagle-eye": "Eagle Eye Intelligence · Maximum Farm Potential",
 }[SITE] || "Maximum Farm Potential";
 

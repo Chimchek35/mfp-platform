@@ -6,13 +6,13 @@ import { Cover, Coverage, Decisions, FillPaths, Meetings, Roster, Setup, Summari
  * `ui` carries the shell's design tokens and primitives (T, cardStyle, cardLblStyle,
  * btnStyle, inputStyle, Flag, Head) so the module renders like the other modules.
  */
-export function TeamStructureModule({ ts, setTs, profile, vision, financial, labor, ui }) {
+export function TeamStructureModule({ ts, setTs, profile, vision, financial, labor, laborSaving, ui }) {
   const team = resolveTeam(ts, profile);
   const update = (patch) => setTs((s) => ({ ...resolveTeam(s, profile), ...patch }));
   const setPeople = (people) => update({ people, rosterTouched: true });
   const goStage = (n) => setTs((s) => ({ ...s, stage: n }));
   const stage = Math.min(Math.max(1, team.stage || 1), TS_STAGES.length);
-  const props = { ui, team, update, profile, vision, financial, labor };
+  const props = { ui, team, update, profile, vision, financial, labor, laborSaving: Array.isArray(laborSaving) ? laborSaving : [] };
 
   const body = [
     <Cover key="c" ui={ui} />,
