@@ -49,7 +49,7 @@ export const blockOf = (questionId) => MFP_BLOCKS.find(b => b.questions.includes
 // Blocks no financial metric bears on. Blocks 7, 8, 10 and 12 can be informed by
 // the Legacy and Strategic Vision modules, but through a different mechanism.
 export const MFP_UNCOVERED_BLOCKS = [
-  { n:1,  covers:"Legal structure, decision thresholds, role clarity", dependsOn:"Entity questions in Legacy; who can authorise what" },
+  { n:1,  covers:"Legal structure, decision thresholds, role clarity", dependsOn:"Entity questions in Legacy; who can authorize what" },
   { n:4,  covers:"Market scanning, linking insight to strategy", dependsOn:"How Revenue Diversification weighs market-facing paths" },
   { n:7,  covers:"Plan status, successor readiness, estate integration", dependsOn:"The Legacy module's readiness tier" },
   { n:8,  covers:"Critical knowledge, documentation, transfer", dependsOn:"Legacy knowledge-transfer targets" },
@@ -73,7 +73,7 @@ export const partialClamp = (assessed, metric) => Math.max(assessed - 2, Math.mi
 // produces block averages over missing questions.
 export function validateProfile(p) {
   if (!p || typeof p !== "object") return "Not a readable MFP profile.";
-  if (p.schema !== MFP_PROFILE_SCHEMA) return "Unrecognised profile version.";
+  if (p.schema !== MFP_PROFILE_SCHEMA) return "Unrecognized profile version.";
   if (!p.blocks || typeof p.blocks !== "object") return "No assessment blocks found.";
   for (const b of MFP_BLOCKS) {
     const qs = p.blocks[String(b.n)] && p.blocks[String(b.n)].questions;

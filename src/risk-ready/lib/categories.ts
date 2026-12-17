@@ -181,7 +181,7 @@ const KEYWORDS: Record<ThreatCategory, string[]> = {
   facility: ['fire', 'explosion', 'collapse', 'barn', 'shop', 'bins?', 'building', 'buildings', 'roof', 'dryer', 'structure', 'structural', 'silo', 'tank', 'equipment breakdown'],
   natural: ['storm', 'storms', 'floods?', 'flooding', 'wildfire', 'tornado', 'wind', 'snow', 'ice', 'lightning', 'rain', 'weather', 'hurricane', 'derecho', 'earthquake', 'power outage'],
   technology: ['data', 'computer', 'computers', 'software', 'hack', 'hacked', 'hacker', 'ransomware', 'cyber', 'gps', 'autosteer', 'email', 'phishing', 'internet', 'records', 'virus'],
-  social: ['reputation', 'social media', 'facebook', 'video', 'neighbors?', 'neighbours?', 'complaints?', 'news', 'protest', 'activists?', 'odor', 'odour', 'public image'],
+  social: ['reputation', 'social media', 'facebook', 'video', 'neighbors?', 'neighbors?', 'complaints?', 'news', 'protest', 'activists?', 'odor', 'odour', 'public image'],
   operational: ['buyers?', 'markets?', 'market access', 'recall', 'suppliers?', 'supply', 'contracts?', 'integrator', 'packer', 'elevator', 'processor', 'outbreak', 'disease', 'biosecurity', 'delivery', 'customer', 'customers', 'landlord', 'lease'],
 }
 

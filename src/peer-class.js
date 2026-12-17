@@ -19,7 +19,7 @@ export const SURVEY_CITATION = `${SURVEY.source}`;
 
 // "29% of 300 surveyed farms" for a ratio key the survey covers, else null. The
 // survey's expense ratio counts depreciation and interest, which the app's OER
-// does not, so that one is labelled as the total expense ratio.
+// does not, so that one is labeled as the total expense ratio.
 export const surveyShareText = (ratioKey) => {
   const tb = SURVEY.topBox[ratioKey];
   if (!tb) return null;

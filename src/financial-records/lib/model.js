@@ -99,6 +99,7 @@ export const emptyRecords = () => ({
   dismissed: { reconcile: false },
   returnTo: null,
   coverSeen: false,
+  reachedStage: 0,
 });
 
 // Fills any piece an older or partial record lacks, so callers never branch on shape.
@@ -184,7 +185,7 @@ export function itemStatus(fa, id) {
   let status;
   if (stale) status = "outdated";
   else if (hasEvidence(fa, id)) status = "verified";
-  else if (a[id] === "yes") status = advisor ? "verified" : (fa?.stage >= 5 ? "unconfirmed" : "reported");
+  else if (a[id] === "yes") status = advisor ? "verified" : (baseRecords(fa?.records).reachedStage >= 5 ? "unconfirmed" : "reported");
   else status = "missing";
   const label = status === "verified" ? (advisor ? "Confirmed by advisor" : "Confirmed by your figures") : STATUS_CHIP[status];
   return { id, status, label, chip: status === "verified" ? "Confirmed" : STATUS_CHIP[status] };
