@@ -98,6 +98,7 @@ export const emptyRecords = () => ({
   advisor: { verified: false, name: "", date: "" },
   dismissed: { reconcile: false },
   returnTo: null,
+  coverSeen: false,
 });
 
 // Fills any piece an older or partial record lacks, so callers never branch on shape.

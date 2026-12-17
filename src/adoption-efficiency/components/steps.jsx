@@ -5,6 +5,7 @@ import {
   reviewDateIsDefault, reviewDateOf, stillCosts, stressOf, thresholdOf, weakestOf,
 } from "../lib/model.js";
 import { buildAdoptionDoc, downloadAdoptionDocx, downloadAdoptionPdf } from "../lib/download.js";
+import { RECORD_PROVIDERS } from "../../shared/record-providers.js";
 
 const money = (n) => (n === null || n === undefined ? "—" : `${n < 0 ? "−" : ""}$${Math.abs(Math.round(n)).toLocaleString("en-US")}`);
 const wrap = { display: "flex", flexWrap: "wrap", gap: 12 };
@@ -59,9 +60,7 @@ export function PathBadge({ ui, path }) {
 
 const RecordsProviders = ({ ui }) => (
   <>
-    <Provider ui={ui} kind="Solution provider" title="Good Agriculture">Bookkeeping built for farms, so income, expenses and loans land in one set of books.</Provider>
-    <Provider ui={ui} kind="Solution provider" title="Gripp">Farm records and field data in one place, ready for the numbers this module needs.</Provider>
-    <Provider ui={ui} kind="Solution provider" title="Emergent Connext">Connects the farm&apos;s scattered records so a lender or advisor sees one picture.</Provider>
+    {RECORD_PROVIDERS.map((p) => <Provider key={p.id} ui={ui} kind={p.kind} title={p.name}>{p.what}</Provider>)}
   </>
 );
 

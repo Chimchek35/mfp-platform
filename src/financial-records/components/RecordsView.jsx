@@ -3,6 +3,8 @@ import {
   HOW_TO, LEVEL_INFO, baseRecords, patchRecords, openRecords, closeRecords, recordItems, recordsLevel,
   recordsNextStep, recordsFlag, faReliability, reliabilityTitle, today, optionTitle,
 } from "../lib/model.js";
+import { providersFor } from "../../shared/record-providers.js";
+import { RecordsCover } from "./RecordsCover.jsx";
 
 const CHIP_TONE = (T) => ({
   verified: { bg: T.greenL, fg: "#2F6E28" },
@@ -21,7 +23,20 @@ export function RecordsView({ fa, setFA, ui }) {
   const level = recordsLevel(fa);
   const next = recordsNextStep(fa);
   const [open, setOpen] = useState(r.focus || next?.id || null);
+  // A farm that is already analysis-ready is never sent to the cover on its own.
+  const [cover, setCover] = useState(!r.coverSeen && level < 2);
   const tone = CHIP_TONE(T);
+
+  if (cover) {
+    return (
+      <RecordsCover
+        fa={fa}
+        ui={ui}
+        onContinue={() => { setFA((s) => patchRecords(s, { coverSeen: true })); setCover(false); }}
+        onBack={() => setFA((s) => closeRecords(s))}
+      />
+    );
+  }
 
   const setAnswer = (patch) => setFA((s) => patchRecords(s, { answers: { ...baseRecords(s.records).answers, ...patch } }));
   const enter = (target) => setFA((s) => {
@@ -33,7 +48,10 @@ export function RecordsView({ fa, setFA, ui }) {
   return (
     <div>
       <Head eyebrow="Financial Analysis · Records" title="Your records" sub="Five records make the analysis reliable. Work through only the ones you are missing." showFinancialVisual={false} />
-      <button type="button" onClick={() => setFA((s) => closeRecords(s))} style={{ ...btnStyle("ghost"), marginBottom: 14 }}>← Back to where you were</button>
+      <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", marginBottom: 14 }}>
+        <button type="button" onClick={() => setFA((s) => closeRecords(s))} style={btnStyle("ghost")}>← Back to where you were</button>
+        <button type="button" onClick={() => setCover(true)} style={{ background: "transparent", border: 0, padding: 0, cursor: "pointer", fontSize: 12.5, fontWeight: 600, color: T.blue, textDecoration: "underline" }}>About this section</button>
+      </div>
 
       <div style={cardStyle({ borderTop: `4px solid ${level >= 2 ? T.green : T.blue}` })}>
         <div style={cardLblStyle()}>Readiness: {LEVEL_INFO[level].name}</div>
@@ -69,6 +87,16 @@ export function RecordsView({ fa, setFA, ui }) {
                       <div style={{ fontSize: 12.5, color: T.fgM, lineHeight: 1.5, marginTop: 2 }}>{step}</div>
                     </div>
                   ))}
+                  {providersFor(it.id).length > 0 && (
+                    <div style={{ marginTop: 10 }}>
+                      <div style={{ fontSize: 12.5, fontWeight: 600, color: T.navy }}>Providers that can help with this:</div>
+                      {providersFor(it.id).map((p) => (
+                        <div key={p.id} style={{ fontSize: 12.5, color: T.fgM, lineHeight: 1.5, marginTop: 4 }}>
+                          <strong style={{ color: T.navy }}>{p.name}</strong>: {p.what}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 {it.status === "outdated" && (
                   <div style={{ marginTop: 14, display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
