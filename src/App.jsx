@@ -15,6 +15,9 @@ import { TS_DEFAULT, TS_STAGES, resolveTeam, trackScores } from "./team-structur
 import { AdoptionEfficiencyModule, AdoptionEfficiencyRail } from "./adoption-efficiency/index.jsx";
 import { adoptionState } from "./adoption-efficiency/lib/state.js";
 import { AE_DEFAULT, AE_STAGES } from "./adoption-efficiency/lib/model.js";
+import { RecordsCheck } from "./financial-records/components/RecordsCheck.jsx";
+import { RecordsView, RecordsRailRow, RecordsFlag, RecordsPrompt, ReliabilityChip, RecordsHelpLink } from "./financial-records/components/RecordsView.jsx";
+import { configureRecords, recordsGateActive, recordsPromptActive, recordsViewOpen, openRecords, recordsNextStep } from "./financial-records/lib/model.js";
 import { MFP_BLOCKS, MFP_UNCOVERED_BLOCKS, isMFPProfile, validateProfile, importProfile, applyOverrides as applyProfileOverrides, computeBlockScores, exportProfile, noProfileSummary, coverageOf, to100, clamp5 } from "./mfp-profile.js";
 import { peerClassOf, peerKindOf, peerBand, peerBenchText, surveyShareText, surveyBlockMean, SURVEY } from "./peer-class.js";
 
@@ -564,7 +567,10 @@ function FA0({ fa, setFA }) {
   const set = (key, value) => setFA(s => ({ ...s, accounting:{ ...(s.accounting||{}), [key]:value } }));
   const setQ = value => setFA(s => ({ ...s, accountingQuestion: Math.max(0, Math.min(5, value)) }));
   const Option = ({ group, value, children }) => <button type="button" onClick={() => set(group, value)} style={{ display:"block", width:"100%", padding:"13px 15px", marginBottom:8, textAlign:"left", borderRadius:8, border:p[group]===value?`2px solid ${T.blue}`:`1px solid ${T.border}`, background:p[group]===value?T.blueL:"#fff", color:p[group]===value?T.blue:T.navy, cursor:"pointer", fontSize:14, fontWeight:600 }}>{children}</button>;
+  const recordsUi = { T, cardStyle, cardLblStyle, btnStyle, inputStyle, Flag, Head };
+  if (recordsGateActive(fa)) return <RecordsCheck fa={fa} setFA={setFA} ui={recordsUi} />;
   return <div>
+    {recordsPromptActive(fa) && <RecordsPrompt fa={fa} setFA={setFA} ui={recordsUi} />}
     <Head eyebrow="Financial Analysis · Stage 1" title="Start with how you keep the books" sub="First, define what your records can tell us." />
     <div style={{ ...cardStyle(), display:q===0?"block":"none" }}><div style={cardLblStyle()}>What accounting basis do you use?</div>
       <Option group="basis" value="cash">Cash basis — I mostly track money when it moves</Option>
@@ -3390,7 +3396,7 @@ const AP_CATS = {
 const AP_AREAS = [
   { n:1,  id:"vision",     label:"Strategic vision & planning",  cat:"fundamentals", score:2.7, weight:"standard",   module:null },
   { n:2,  id:"advantage",  label:"Competitive advantage",        cat:"fundamentals", score:3.2, weight:"standard",   module:null },
-  { n:3,  id:"records",    label:"Records & data management",    cat:"fundamentals", score:3.0, weight:"standard",   module:null },
+  { n:3,  id:"records",    label:"Records & data management",    cat:"fundamentals", score:3.0, weight:"standard",   module:"fa-records" },
   { n:4,  id:"workforce",  label:"Workforce planning",           cat:"fundamentals", score:1.3, weight:"standard",   module:"ts" },
   { n:5,  id:"finanalysis",label:"Financial analysis",           cat:"growth",       score:2.5, weight:"value",      module:"fa" },
   { n:6,  id:"market",     label:"Market analysis",              cat:"growth",       score:2.9, weight:"standard",   module:null },
@@ -3677,7 +3683,7 @@ const AP_FALLBACK = {
   tools:[], toolcount:"No partner tools in this area yet",
 };
 
-const AP_MODULE_LABEL = { fa:"Financial Analysis", rd:"Revenue Diversification", risk:"Risk Ready", legacy:"Legacy" };
+const AP_MODULE_LABEL = { fa:"Financial Analysis", "fa-records":"Financial Analysis", rd:"Revenue Diversification", risk:"Risk Ready", legacy:"Legacy" };
 
 // Compact carry-forward of the four financial health categories, shown inside the
 // modules so the numbers travel with the farmer rather than living only on one page.
@@ -3926,7 +3932,7 @@ function AssessmentProfileView({ mfp, scored, coverage, onFields, onError, onExp
   </>);
 }
 
-function FarmProfilePage({ profile, setProfile, fa, rd, goFA, goRD, goRisk, goLegacy, goTeam, goAdoption }) {
+function FarmProfilePage({ profile, setProfile, fa, rd, goFA, goRD, goRisk, goLegacy, goTeam, goAdoption, goRecords }) {
   const set = (field) => (e) => setProfile(s => ({ ...s, [field]: e.target.value }));
   const [pri, setPri] = useState(0);
   const [view, setView] = useState("glance");
@@ -3964,7 +3970,7 @@ function FarmProfilePage({ profile, setProfile, fa, rd, goFA, goRD, goRisk, goLe
   const entHHI = enterpriseRevenueHHI(fa);
   const posIdx = byScore.findIndex(a => a.id === area.id);
   const ordinal = ["1st","2nd","3rd","4th","5th","6th","7th","8th","9th","10th","11th","12th"][posIdx];
-  const startModule = () => { if (area.module==="fa") goFA(1); else if (area.module==="rd") goRD(1); else if (area.module==="risk") goRisk(1); else if (area.module==="legacy") goLegacy(1); else if (area.module==="ts" && goTeam) goTeam(1); else if (area.module==="ae" && goAdoption) goAdoption(1); };
+  const startModule = () => { if (area.module==="fa") goFA(1); else if (area.module==="fa-records" && goRecords) goRecords(); else if (area.module==="rd") goRD(1); else if (area.module==="risk") goRisk(1); else if (area.module==="legacy") goLegacy(1); else if (area.module==="ts" && goTeam) goTeam(1); else if (area.module==="ae" && goAdoption) goAdoption(1); };
 
   const findColor = FIND_COLOR;
 
@@ -7332,7 +7338,7 @@ const recordId = () => {
   } catch (e) { return `session-${Date.now().toString(36)}`; }
 };
 
-const FA_DEFAULT = { stage:1, accounting:{}, enterprises:[], goals:{}, wholeFarm:{}, ratioVals:{}, s3vals:{}, s4bench:{}, s5:{}, actionChecked:{} };
+const FA_DEFAULT = { stage:1, accounting:{}, enterprises:[], goals:{}, wholeFarm:{}, ratioVals:{}, s3vals:{}, s4bench:{}, s5:{}, actionChecked:{}, records:null };
 const RD_DEFAULT = { stage:1, data:{} };
 const RISK_DEFAULT = { stage:1, answers:{} };
 const LEG_DEFAULT = { stage:1, data:{}, succ:{}, role:"senior" };
@@ -7634,6 +7640,7 @@ const GENERIC_FARM_FINANCIALS = {
   beginAssets:"2850000", beginLiab:"1240000", endAssets:"2960000", endLiab:"1195000",
   livingWithdrawals:"68000", incomeTaxes:"34000",
 };
+configureRecords({ generic: GENERIC_FARM_FINANCIALS, convReady, nfiOf: (f) => faRatiosOf(f).nfi });
 
 const VisionInlineVisual = ({ stageLabel }) => <div style={{ margin:"4px 0 26px", borderRadius:16, overflow:"hidden", border:`1px solid ${T.div}`, background:T.bgAlt }}><img src="/strategic-vision-roadmap.png" alt="View from a family office window over a diversified farm enterprise with crops, livestock, trucking, a farm store, and construction yard" style={{ display:"block", width:"100%", height:"auto", aspectRatio:"6 / 1", maxHeight:240, objectFit:"cover", objectPosition:"center 58%" }} /><div style={{ display:"flex", justifyContent:"space-between", gap:10, padding:"10px 14px", color:T.fgS, fontSize:11.5 }}><span>{stageLabel}</span><span style={{ color:T.green, fontWeight:700 }}>Vision in progress</span></div></div>;
 
@@ -7784,7 +7791,8 @@ export default function App() {
   const riskProg = useMemo(() => planProgress(resolvePlan(risk, profile, fa, teamForRisk, adoptionForRisk)), [risk, profile, fa, teamForRisk, adoptionForRisk]);
 
   const setRData = (fn) => setRD(s => ({ ...s, data: fn(s.data||{}) }));
-  const goFA = (n) => { setModule("fa"); setFA(s => ({ ...s, stage:n })); };
+  const goFA = (n) => { setModule("fa"); setFA(s => ({ ...s, stage:n, records: s.records ? { ...s.records, returnTo:null, focus:null } : s.records })); };
+  const goRecords = () => { setModule("fa"); setFA(s => openRecords(s, recordsNextStep(s)?.id || null)); };
   const goRD = (n) => { setModule("rd"); setRD(s => ({ ...s, stage:n })); };
   const goRisk = (n) => { setModule("risk"); setRisk(s => ({ ...s, stage:n })); };
   const goLegacy = (n) => { setModule("legacy"); setLeg(s => ({ ...s, stage:n })); };
@@ -7958,6 +7966,12 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
   <FA0 fa={fa} setFA={setFA} />, <FA1Registry fa={fa} setFA={setFA} />,
   <FADocuments fa={fa} setFA={setFA} />, <FABudget fa={fa} setFA={setFA} />, <FA3 fa={fa} setFA={setFA} />, <FA4 fa={fa} setFA={setFA} />,
   ];
+  const recordsUi = { T, cardStyle, cardLblStyle, btnStyle, inputStyle, Flag, Head };
+  const faBody = recordsViewOpen(fa) ? <RecordsView fa={fa} setFA={setFA} ui={recordsUi} /> : <>
+    {fa.stage >= 3 && fa.stage <= 6 && <RecordsFlag fa={fa} setFA={setFA} ui={recordsUi} />}
+    {(fa.stage === 5 || fa.stage === 6) && <ReliabilityChip fa={fa} ui={recordsUi} />}
+    {FA_BODY[fa.stage-1]}
+  </>;
   const RD_BODY = [
     <RD1 rd={rd} setRData={setRData} fa={fa} profile={profile} />, <RD2 rd={rd} setRData={setRData} />, <RD3 rd={rd} setRData={setRData} fa={fa} setFA={setFA} goFA={goFA} />,
     <RD4 rd={rd} setRData={setRData} fa={fa} />, <RD5 rd={rd} setRData={setRData} />, <RDPolicyEnablers rd={rd} setRData={setRData} />,
@@ -8013,7 +8027,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
     <VIS8 vis={vis} setVis={setVis} profile={profile} setProfile={setProfile} goProfile={()=>setModule("eagle-eye")} />,
     <VIS_ROLLOUT vis={vis} setVis={setVis} goLegacy={()=>{ setModule("legacy"); setLeg(s=>({...s, role:"compare"})); }} />,
   ];
-  const body = isAe ? aeBody : isTs ? tsBody : isFA ? FA_BODY[stage-1] : isRD ? (rdUnlocked ? RD_BODY[stage-1] : <div style={cardStyle({ borderTop:`4px solid ${T.blue}` })}><div style={cardLblStyle()}>Complete the foundation modules first</div><p style={{ color:T.fgM, lineHeight:1.6, marginTop:0 }}>Revenue Diversification uses your Strategic Vision and Financial Analysis results. Complete both modules before starting this flow so multiple farm types, revenue tier, financial health, and SWOT signals are grounded in your farm&apos;s work.</p><div style={{ display:"flex", gap:10, flexWrap:"wrap" }}><button type="button" onClick={()=>setModule("vision")} style={btnStyle("outline")}>Go to Strategic Vision</button><button type="button" onClick={()=>setModule("fa")} style={btnStyle("primary")}>Go to Financial Analysis</button></div></div>) : isLeg ? <div>{legBodyForRole}</div> : isVis ? VIS_BODY[stage-1] : riskBody;
+  const body = isAe ? aeBody : isTs ? tsBody : isFA ? faBody : isRD ? (rdUnlocked ? RD_BODY[stage-1] : <div style={cardStyle({ borderTop:`4px solid ${T.blue}` })}><div style={cardLblStyle()}>Complete the foundation modules first</div><p style={{ color:T.fgM, lineHeight:1.6, marginTop:0 }}>Revenue Diversification uses your Strategic Vision and Financial Analysis results. Complete both modules before starting this flow so multiple farm types, revenue tier, financial health, and SWOT signals are grounded in your farm&apos;s work.</p><div style={{ display:"flex", gap:10, flexWrap:"wrap" }}><button type="button" onClick={()=>setModule("vision")} style={btnStyle("outline")}>Go to Strategic Vision</button><button type="button" onClick={()=>setModule("fa")} style={btnStyle("primary")}>Go to Financial Analysis</button></div></div>) : isLeg ? <div>{legBodyForRole}</div> : isVis ? VIS_BODY[stage-1] : riskBody;
   const moduleName = isAe ? "Adoption and Efficiency" : isTs ? "Team and Structure" : isVis ? "Strategic Vision" : isFA ? "Financial Analysis" : isLeg ? "Legacy" : isRD ? "Revenue Diversification" : "Risk Ready";
   const moduleSupport = isAe
     ? "Review what the farm already adopted, then run every new investment through two questions: does it pay, and can the farm carry it."
@@ -8197,7 +8211,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
               </div>
               <div style={{ height:3, background:T.div, flexShrink:0 }}><div style={{ height:"100%", width:`${profilePct}%`, background:T.green, transition:"width .4s" }} /></div>
 <div style={{ flex:1, padding:"46px 58px", maxWidth:"none", width:"100%", margin:0, boxSizing:"border-box" }}>
-                <div key="profile" className="mfp-body-anim"><FarmProfilePage profile={profile} setProfile={setProfile} fa={fa} rd={rd} goFA={goFA} goRD={goRD} goRisk={goRisk} goLegacy={goLegacy} goTeam={goTeam} goAdoption={goAdoption} /></div>
+                <div key="profile" className="mfp-body-anim"><FarmProfilePage profile={profile} setProfile={setProfile} fa={fa} rd={rd} goFA={goFA} goRD={goRD} goRisk={goRisk} goLegacy={goLegacy} goTeam={goTeam} goAdoption={goAdoption} goRecords={goRecords} /></div>
                 <div style={{ display:"flex", justifyContent:"flex-end", alignItems:"center", paddingTop:22, borderTop:`1px solid ${T.border}`, marginTop:26 }}>
                   <button onClick={()=>goVision(1)} style={btnStyle("primary")}>Continue to Strategic Vision →</button>
                 </div>
@@ -8219,6 +8233,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
           </div>
           <nav style={{ flex:1, paddingTop:4 }}>
             {isFA ? <>
+              <RecordsRailRow fa={fa} setFA={setFA} ui={recordsUi} />
               {[{ label:"Financial profile", sub:"Accounting, enterprises & goals", start:1, end:2 }, { label:"Document upload", sub:"Source records for review", start:3, end:3 }, { label:"Budget & working capital", sub:"Cash flow and accrual planning", start:4, end:4 }, { label:"Peer benchmarking & ratio scorecard", sub:"Performance context", start:5, end:6 }].map((item,i) => { const active=stage>=item.start&&stage<=item.end; const done=stage>item.end; return <div key={item.label} onClick={()=>goFA(item.start)} style={{ display:"flex", alignItems:"flex-start", gap:11, padding:"13px 16px", cursor:"pointer", background:active?"rgba(123,191,50,0.14)":"transparent", borderLeft:active?`3px solid ${T.green}`:"3px solid transparent" }}><div style={{ width:23, height:23, borderRadius:"50%", flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", fontSize:11, fontWeight:700, background:done?T.green:active?T.blue:"rgba(255,255,255,0.12)", color:done||active?"#fff":"rgba(255,255,255,0.58)" }}>{done?<IconCheckSm size={11}/>:i+1}</div><div><div style={{ fontSize:12.5, fontWeight:active?700:600, color:active?"#fff":done?T.green:"rgba(255,255,255,0.72)", lineHeight:1.35 }}>{item.label}</div><div style={{ fontSize:10.5, color:"rgba(255,255,255,0.45)", lineHeight:1.35, marginTop:3 }}>{item.sub}</div></div></div>; })}
             </> : isVis ? <>
               {VIS_STEPS.map(s => ({ label:s.label, sub:s.sub, start:s.from, end:s.to })).map((item,i) => { const active=stage>=item.start&&stage<=item.end; const done=stage>item.end; return <div key={item.label} onClick={()=>goVision(item.start)} style={{ display:"flex", alignItems:"flex-start", gap:11, padding:"13px 16px", cursor:"pointer", background:active?"rgba(123,191,50,0.14)":"transparent", borderLeft:active?`3px solid ${T.green}`:"3px solid transparent" }}><div style={{ width:23, height:23, borderRadius:"50%", flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", fontSize:11, fontWeight:700, background:done?T.green:active?T.blue:"rgba(255,255,255,0.12)", color:done||active?"#fff":"rgba(255,255,255,0.58)" }}>{done?<IconCheckSm size={11}/>:i+1}</div><div><div style={{ fontSize:12.5, fontWeight:active?700:600, color:active?"#fff":done?T.green:"rgba(255,255,255,0.72)", lineHeight:1.35 }}>{item.label}</div><div style={{ fontSize:10.5, color:"rgba(255,255,255,0.45)", lineHeight:1.35, marginTop:3 }}>{item.sub}</div></div></div>; })}
@@ -8244,7 +8259,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
         <div className="mfp-flow-main" style={{ flex:1, overflowY:"auto", display:"flex", flexDirection:"column" }}>
           <div style={{ background:"#fff", borderBottom:`1px solid ${T.border}`, padding:"0 28px", height:50, display:isVis?"none":"flex", alignItems:"center", justifyContent:"space-between", flexShrink:0 }}>
             <div style={{ fontSize:14, fontWeight:700, letterSpacing:"0.04em", color:T.navy }}>{!isVis && <>{isFA?"Financial Analysis":isRD?"Revenue Diversification":isRisk?"Risk Ready":isTs?"Team and Structure":isAe?"Adoption and Efficiency":"Maximum Farm Potential"} <span style={{ color:T.fgS, fontWeight:500 }}>· Stage {stage} of {total}</span><span style={{ color:T.fgS, fontWeight:500 }}> / {stageDefs[stage-1]?.label}</span></>}</div>
-            <div style={{ display:"flex", gap:6 }}>{chips.map((c,i) => (<span key={i} style={{ fontSize:11, fontWeight:600, padding:"3px 10px", borderRadius:999, background:T.greenL, color:"#2F6E28", whiteSpace:"nowrap" }}>{c.label}</span>))}</div>
+            <div style={{ display:"flex", gap:6, alignItems:"center" }}>{isFA && <RecordsHelpLink setFA={setFA} ui={recordsUi} />}{chips.map((c,i) => (<span key={i} style={{ fontSize:11, fontWeight:600, padding:"3px 10px", borderRadius:999, background:T.greenL, color:"#2F6E28", whiteSpace:"nowrap" }}>{c.label}</span>))}</div>
           </div>
           <div style={{ height:3, background:T.div, flexShrink:0 }}><div style={{ height:"100%", width:`${pct}%`, background:T.green, transition:"width .4s" }} /></div>
 
