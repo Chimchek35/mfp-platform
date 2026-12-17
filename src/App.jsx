@@ -6106,11 +6106,12 @@ const VIS_HOLDERS = [
 
 // Seeds the item list from what the farmer already wrote in the Farm Profile,
 // so the module never re-asks a question they have already answered.
+const isRealProfileField = (profile, f) => { const v = String((profile||{})[f]||"").trim(); return !!v && (!!profile?.profileImported || v !== String(GENERIC_FARM_STRATEGY[f]||"").trim()); };
 const visSeedItems = (profile) => {
   const out = [];
   const push = (kind, field, label) => {
     const raw = (profile||{})[field];
-    if (!raw || !String(raw).trim()) return;
+    if (!isRealProfileField(profile, field)) return;
     String(raw).split(/\.\s+|\n/).map(s=>s.trim()).filter(s=>s.length>8).slice(0,4)
       .forEach((text,i) => out.push({ id:`${field}-${i}`, kind, sourceLabel:label, text:text.replace(/\.$/,""), tests:{}, verdict:"untested" }));
   };
@@ -6279,7 +6280,7 @@ function VIS1({ vis, setVis, profile, setProfile, goProfile }) {
   const [draftAdvantage, setDraftAdvantage] = useState("");
   const seeded = !!vis.seeded;
   // The working profile starts from illustrative sample answers; only an uploaded MFP Profile may prefill capabilities.
-  const profileHasVision = !!profile?.profileImported && ["coreCompetency","advantage","values","nearTerm","longTerm"].some(f => (profile||{})[f] && String(profile[f]).trim());
+  const profileHasVision = ["coreCompetency","advantage","values","nearTerm","longTerm"].some(f => isRealProfileField(profile, f));
   // Profile answers load automatically as a first draft; asking someone to press
   // a button to import their own answers earns nothing.
   useEffect(() => {
@@ -6813,11 +6814,12 @@ function VIS7({ vis, setVis, profile }) {
     whyWeWin: pub.whyWeWin || (winners.length ? winners : competencies.slice(0,3)).map(i=>i.text).join(". "),
     values: pub.values || values.map(v => { const pr = (v.clarify||{}).practice; return pr ? `${v.text}: ${pr}` : v.text; }).join("\n"),
     wontDo: pub.wontDo || rules.map(r=>r.statement).join("\n"),
-    whereGoing: pub.whereGoing || goals.filter(g=>g.sourceLabel.includes("Long")).map(g=>g.text).join(". ") || goals.map(g=>g.text).join(". "),
+    whereGoing: pub.whereGoing || goals.filter(g=>g.sourceLabel.includes("Long")).map(g=>g.text).join(". ") || goals.map(g=>g.text).join(". ") || (isRealProfileField(p,"longTerm") ? String(p.longTerm).trim() : isRealProfileField(p,"nearTerm") ? String(p.nearTerm).trim() : ""),
     howKnow: pub.howKnow || "",
   }, assembled:true });
 
   const SECTIONS = VIS_PLAN_SECTIONS;
+  const normText = t => String(t||"").toLowerCase().replace(/\s+/g," ").trim();
 
   return (
     <div>
@@ -6857,6 +6859,16 @@ function VIS7({ vis, setVis, profile }) {
               <div style={{ fontSize:12.5, color:T.fgM, marginBottom:6, lineHeight:1.55 }}>{sec.hint}</div>
               <div style={{ fontSize:12, color:T.fgS, fontStyle:"italic", marginBottom:9, lineHeight:1.55 }}>Example: {sec.ex}</div>
               <LegacyVoiceField><textarea style={inputStyle({ minHeight:["wontDo","values"].includes(sec.k)?96:64, fontSize:14, lineHeight:1.65 })} value={pub[sec.k]||""} onChange={e=>setPub(sec.k, e.target.value)} placeholder={sec.starter} /></LegacyVoiceField>
+              {sec.k === "whereGoing" && isRealProfileField(p,"longTerm") && !normText(pub.whereGoing).includes(normText(p.longTerm)) && (
+                <div style={{ background:T.bgAlt, borderRadius:8, padding:"10px 12px", marginTop:10 }}>
+                  <div style={{ fontSize:11, color:T.fgS, marginBottom:4 }}>From your Farm Profile · Long-term direction</div>
+                  <div style={{ fontSize:13.5, color:T.fgM, lineHeight:1.6, marginBottom:8 }}>{String(p.longTerm).trim()}</div>
+                  <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+                    <button type="button" onClick={()=>setPub("whereGoing", String(p.longTerm).trim())} style={{ ...btnStyle("ghost"), fontSize:12 }}>Use this instead</button>
+                    <button type="button" onClick={()=>setPub("whereGoing", (pub.whereGoing||"").trim() ? `${pub.whereGoing.trim()}\n${String(p.longTerm).trim()}` : String(p.longTerm).trim())} style={{ ...btnStyle("ghost"), fontSize:12 }}>Add to what&apos;s here</button>
+                  </div>
+                </div>
+              )}
               {!(pub[sec.k]||"").trim() && <button type="button" onClick={()=>setPub(sec.k, sec.k==="doWhat" ? whoWeAreStarter : sec.starter)} style={{ ...btnStyle("ghost"), marginTop:8, fontSize:12 }}>Use the starter template</button>}
             </div>
           ))}
