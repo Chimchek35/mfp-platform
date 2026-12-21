@@ -591,9 +591,9 @@ function FA0({ fa, setFA }) {
   </div>;
 }
 const RD_STAGES = [
-  { n:1, label:"Baseline & readiness" }, { n:2, label:"Goal alignment" }, { n:3, label:"Human capital, assets & financial capital" },
-  { n:4, label:"Opportunity mapping" }, { n:5, label:"Barrier identification" }, { n:6, label:"Policy & grant enablers" },
-  { n:7, label:"Scenario comparison" }, { n:8, label:"Financial reserves & sequencing" }, { n:9, label:"Action plan" },
+  { n:1, label:"Before you start" }, { n:2, label:"Baseline & readiness" }, { n:3, label:"Goal alignment" }, { n:4, label:"Human capital, assets & financial capital" },
+  { n:5, label:"Opportunity mapping" }, { n:6, label:"Barrier identification" }, { n:7, label:"Policy & grant enablers" },
+  { n:8, label:"Scenario comparison" }, { n:9, label:"Financial reserves & sequencing" }, { n:10, label:"Action plan" },
 ];
 // Risk Ready is the Farm Risk Ready℠ Plan Builder in src/risk-ready: profile-first intake,
 // a "why this step" card per step, recommendation cards, a coach panel and a printable plan.
@@ -928,7 +928,7 @@ function FA1Registry({ fa, setFA }) {
 
 // ────────────────────────────────────────────────────────────────────────────
 // FA STAGE 2 — Goal alignment
-// ─────────────────────────────────────────────────────────────────────────────
+// ──────────────────────────��──────────────────────────────────────────────────
 function FA2({ fa, setFA }) {
   const g = fa.goals;
   const set = (f,v) => setFA(s => ({ ...s, goals:{ ...s.goals, [f]:v } }));
@@ -2270,7 +2270,54 @@ const scoredOpps = (rd, fa) => { const d=rd.data||{}; const g=d.goals2||{}; cons
     return { ...o, leverMatch:Math.round(Math.min(100,leverMatch)), capOk, timeOk, sizeMatch, entMatch, isRelevant, isExcluded, skillMatch, faAdj, seasonFit, seasonReason, demandMonths, utilMult, utilReason, score:leverMatch*(capOk?1:0.3)*(timeOk?1:0.7)*(entMatch?1:0.1)*faAdj }; }).sort((a,b)=>b.score-a.score); };
 
 // ───────────────────────────────────────────────────────────────────────
-// RD STAGE 1 — Baseline & readiness
+// RD STAGE 1 — Before you start
+// ─────────────────────────────────────────────────────────────────────────
+function RD0() {
+  const steps = [
+    { h:"Baseline & readiness", w:"Shows whether the farm is steady enough to take on something new. Diversifying from a weak base adds risk instead of spreading it, so this comes first." },
+    { h:"Goal alignment", w:"Extra income can mean more profit, steadier cash flow, a place for the next generation, or less work. Which one you want decides which ideas are worth considering." },
+    { h:"Human capital, assets & financial capital", w:"An idea only works if you have the people, the equipment and ground, and the money to carry it. Measuring all three keeps you from picking something the farm cannot support." },
+    { h:"Opportunity mapping", w:"Ranks the paths against what you just measured. Choosing your top two or three keeps the rest of the work focused on ideas that fit." },
+    { h:"Barrier & compliance review", w:"Permits, insurance, zoning and licensing can stop a good idea. Finding them before you spend money costs far less than finding them after." },
+    { h:"Policy & grant enablers", w:"Grants and cost-share programs can lower the cost of starting, and many have deadlines. Checking them now means you do not miss help you qualify for." },
+    { h:"Scenario comparison", w:"Puts the paths side by side and has you set a priority order, so the decision rests on the numbers and not on whichever idea sounds best." },
+    { h:"Financial reserves & sequencing", w:"New income does not help if a breakdown or a slow first year drains it. This step sets where the money goes and the order you do things in." },
+    { h:"Action plan", w:"Turns the ranking into a roadmap you can follow, share with a lender or advisor, and revisit each year." },
+  ];
+  const list = (items) => <ul style={{ margin:0, paddingLeft:20, display:"flex", flexDirection:"column", gap:6, fontSize:15, lineHeight:1.55, color:T.fg }}>{items.map((x) => <li key={x}>{x}</li>)}</ul>;
+  return (
+    <div>
+      <Head eyebrow="Revenue Diversification · Before you start" title="Why diversify, and how this module works" sub="A short read before the first step. Nothing to enter on this page." />
+      <div style={cardStyle()}>
+        <div style={cardLblStyle()}>Why it matters</div>
+        <p style={{ fontSize:15, lineHeight:1.6, color:T.fg, margin:0 }}>A farm that depends on one or two sources of income is exposed to a bad price, a bad season, or a lost buyer. Adding income from other sources, whether from the land, the equipment, the labor or your own skills, makes the whole operation steadier. But a new venture that does not fit the farm can cost more than it earns. This module helps you choose paths that fit what the farm can actually do.</p>
+      </div>
+      <div style={cardStyle()}>
+        <div style={cardLblStyle()}>The process, and why each step is there</div>
+        <ol style={{ margin:0, paddingLeft:22, display:"flex", flexDirection:"column", gap:14 }}>
+          {steps.map((s) => (
+            <li key={s.h} style={{ fontSize:15, lineHeight:1.55, color:T.fg }}>
+              <strong style={{ color:T.navy, fontWeight:650 }}>{s.h}.</strong> {s.w}
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div style={{ display:"flex", flexWrap:"wrap", gap:16 }}>
+        <div style={{ ...cardStyle(), flex:"1 1 260px" }}>
+          <div style={cardLblStyle()}>Have on hand</div>
+          {list(["Your Financial Analysis results, if finished", "A count of your machinery, buildings and acres", "Your seasonal labor calendar", "Any ideas you have already been considering"])}
+        </div>
+        <div style={{ ...cardStyle(), flex:"1 1 260px" }}>
+          <div style={cardLblStyle()}>How it carries forward</div>
+          {list(["Your Strategic Vision and Financial Analysis answers load in automatically", "You can review and change anything before moving on", "Your answers save as you go, so you can stop and come back"])}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ───────────────────────────────────────────────────────────────────────
+// RD STAGE 2 — Baseline & readiness
 // ─────────────────────────────────────────────────────────────────────────
 function RD1({ rd, setRData, fa, profile }) {
   const d = rd.data; const b = d.baseline || {};
@@ -2309,7 +2356,7 @@ function RD1({ rd, setRData, fa, profile }) {
   const SelField = ({ label, k, opts, val }) => (<div><label style={labelStyle}>{label}</label><select style={inputStyle()} value={val} onChange={e=>set(k,e.target.value)}><option value="">Select</option>{opts.map(t=><option key={t} value={t}>{t}</option>)}</select></div>);
   return (
     <div>
-      <Head eyebrow="Revenue Diversification · Stage 1" title="Baseline & readiness" sub="Strategic Vision and Financial Analysis carry forward the farm types, financial tier, health score, and SWOT signals that shape this flow." />
+      <Head eyebrow="Revenue Diversification · Stage 2" title="Baseline & readiness" sub="Strategic Vision and Financial Analysis carry forward the farm types, financial tier, health score, and SWOT signals that shape this flow." />
       <FinancialHealthStrip fa={fa} />
       {faEnt && (<div style={{ background:T.waterL, color:"#0A6E8C", borderRadius:8, padding:"11px 14px", fontSize:12.5, display:"flex", alignItems:"flex-start", gap:9, marginBottom:16, lineHeight:1.5 }}><Fic type="link" /><span>Financial Analysis carried over — enterprise <b>{faEnt2||faEnt}</b> · financial-health score <b>{sc.toFixed(1)}/5</b> · readiness <b>{rl}</b></span></div>)}
       <div style={cardStyle()}>
@@ -2392,7 +2439,7 @@ function RD2({ rd, setRData }) {
   const optSty = (on) => ({ padding:"13px 15px", borderRadius:8, border:on?`2px solid ${T.blue}`:`1px solid ${T.border}`, cursor:"pointer", background:on?T.blueL:"#fff", marginBottom:8, transition:"all .12s" });
   return (
     <div>
-      <Head eyebrow="Revenue Diversification · Stage 2" title="Goal alignment" sub="These answers shape which opportunities surface and how aggressively they are prioritized." />
+      <Head eyebrow="Revenue Diversification · Stage 3" title="Goal alignment" sub="These answers shape which opportunities surface and how aggressively they are prioritized." />
       {Qs.map(q => (
         <div key={q.key} style={cardStyle()}>
           <div style={cardLblStyle()}>{q.title}</div>
@@ -2630,7 +2677,7 @@ function RD3({ rd, setRData, fa, setFA, goFA }) {
   const allWeak = Object.values(scores).every(s => Number.isFinite(s) && s < 34);
   return (
     <div>
-      <Head eyebrow="Revenue Diversification · Stage 3" title="Human capital, assets & financial capital" sub="Measured, not self-rated. Financial capital derives itself from Financial Analysis, assets come from counts you already know, and labor is a calendar rather than a guess. Every figure here can be compared against a peer group like for like." />
+      <Head eyebrow="Revenue Diversification · Stage 4" title="Human capital, assets & financial capital" sub="Measured, not self-rated. Financial capital derives itself from Financial Analysis, assets come from counts you already know, and labor is a calendar rather than a guess. Every figure here can be compared against a peer group like for like." />
 
       <div style={cardStyle({ borderTop:`4px solid ${T.blue}` })}>
         <LeverHeader cat="risk" score={scores.risk} mode={modes.risk} />
@@ -2738,7 +2785,7 @@ function RD4({ rd, setRData, fa }) {
   const faSignal = faFinancialSignal(fa.s3vals);
   return (
     <div>
-      <Head eyebrow="Revenue Diversification · Stage 4" title="Opportunity mapping" sub="Ranked by fit with your three-lever profile, farm size, and goals. Select your top 2–3 to carry into the barrier and scenario stages." />
+      <Head eyebrow="Revenue Diversification · Stage 5" title="Opportunity mapping" sub="Ranked by fit with your three-lever profile, farm size, and goals. Select your top 2–3 to carry into the barrier and scenario stages." />
       {faSignal.distress && (
         <Flag type="warn">Your Financial Analysis shows financial strain (weak debt service coverage or negative net farm income) — this ranking now favors low-capital, low-effort, high-liquidity paths and pulls back higher-capital ones like processing or demolition. Stabilize the core operation before committing new capital.</Flag>
       )}
@@ -2843,8 +2890,8 @@ function RD5({ rd, setRData }) {
   const maxReg = sel.length ? Math.max(...sel.map(o=>o.reg||1)) : 0;
   return (
     <div>
-      <Head eyebrow="Revenue Diversification · Stage 5" title="Barrier & compliance review" sub="Known barriers and regulatory considerations for each selected path. Check each one to confirm you've reviewed it before proceeding." />
-      {selected.length===0 && <Flag type="warn">No opportunities selected. Go back to Stage 4.</Flag>}
+      <Head eyebrow="Revenue Diversification · Stage 6" title="Barrier & compliance review" sub="Known barriers and regulatory considerations for each selected path. Check each one to confirm you've reviewed it before proceeding." />
+      {selected.length===0 && <Flag type="warn">No opportunities selected. Go back to Stage 5.</Flag>}
       <div style={cardStyle({ borderTop:`4px solid ${T.tan}` })}>
         <div style={cardLblStyle()}>Workshop questions to carry into every opportunity</div>
         <p style={{ fontSize:13, color:T.fgM, lineHeight:1.55, marginTop:0 }}>Use these prompts before treating a market idea as a strategy: separate a short-lived fad from a durable future, identify the legal and regulatory expertise you need, find an objective sounding board, and define how you would exit if the work no longer fits.</p>
@@ -2907,8 +2954,8 @@ function RDPolicyEnablers({ rd, setRData }) {
   const selWithPrograms = sel.filter(o => o.policyPrograms && o.policyPrograms.length>0);
   return (
     <div>
-      <Head eyebrow="Revenue Diversification · Stage 6" title="Policy & grant enablers" sub="Federal and state programs that could actively support your selected paths — grants, cost-share, and pending legislation worth tracking. Check each one to confirm you've reviewed it." />
-      {selected.length===0 && <Flag type="warn">No opportunities selected. Go back to Stage 4.</Flag>}
+      <Head eyebrow="Revenue Diversification · Stage 7" title="Policy & grant enablers" sub="Federal and state programs that could actively support your selected paths — grants, cost-share, and pending legislation worth tracking. Check each one to confirm you've reviewed it." />
+      {selected.length===0 && <Flag type="warn">No opportunities selected. Go back to Stage 5.</Flag>}
       {selected.length>0 && selWithPrograms.length>0 && (
         <Flag type="warn">Program details reflect their status as of mid-2026 and are a starting point, not a guarantee — federal farm program funding, eligibility, and enrollment windows change often, and the current Farm Bill remains unresolved. Confirm current status with your local FSA/NRCS office, your Farm Credit advisor, or grants.gov before building a plan around any of them.</Flag>
       )}
@@ -2958,7 +3005,7 @@ function RD6({ rd, setRData, profile }) {
   const setAlignment = (id,val) => setRData(s => ({ ...s, valuesAlignment:{ ...(s.valuesAlignment||{}), [id]:val } }));
   const sel = selected.map(id => OPPS.find(o=>o.id===id)).filter(Boolean);
   const hasValues = profile && (profile.values||profile.nearTerm||profile.longTerm||profile.advantage);
-  if (selected.length===0) return (<div><Head eyebrow="Revenue Diversification · Stage 7" title="Scenario comparison" sub="Compare your selected paths side by side." /><Flag type="warn">No opportunities selected. Go back to Stage 4.</Flag><OpportunityCostLens financialSel={[]} physicalSel={[]} setRData={setRData} /></div>);
+  if (selected.length===0) return (<div><Head eyebrow="Revenue Diversification · Stage 8" title="Scenario comparison" sub="Compare your selected paths side by side." /><Flag type="warn">No opportunities selected. Go back to Stage 5.</Flag><OpportunityCostLens financialSel={[]} physicalSel={[]} setRData={setRData} /></div>);
   const td = { padding:"11px 14px", fontSize:12.5, textAlign:"center", borderLeft:`1px solid ${T.div}` };
   const dotRow = (val,color) => (<div style={{ display:"flex", gap:3, justifyContent:"center" }}>{[1,2,3,4,5].map(n=>(<span key={n} style={{ width:6, height:6, borderRadius:"50%", background:n<=val?color:T.div, display:"inline-block" }}/>))}</div>);
   const rows = [{ label:"Time to revenue", vals:sel.map(o=>o.time) }, { label:"Capital required", vals:sel.map(o=>o.capital) }, { label:"Primary lever", vals:sel.map(o=>o.category) }];
@@ -2967,7 +3014,7 @@ function RD6({ rd, setRData, profile }) {
   const tensionCount = sel.filter(o=>valuesAlignment[o.id]==="tension").length;
   return (
     <div>
-      <Head eyebrow="Revenue Diversification · Stage 7" title="Scenario comparison" sub="Compare your selected paths side by side, then set your priority ranking." />
+      <Head eyebrow="Revenue Diversification · Stage 8" title="Scenario comparison" sub="Compare your selected paths side by side, then set your priority ranking." />
       <div style={cardStyle({ borderTop:`4px solid ${T.green}` })}>
         <div style={cardLblStyle()}>Your core values check</div>
         {hasValues ? (
@@ -3026,7 +3073,7 @@ function RD6({ rd, setRData, profile }) {
   );
 }
 
-// Opportunity-cost lens: always visible on Stage 6. When both a capital-only financial
+// Opportunity-cost lens: always visible on Stage 7. When both a capital-only financial
 // instrument and a sweat-equity venture are selected, it frames the real tradeoff — the
 // same dollar of capital, deployed two different ways, with very different effort,
 // liquidity, and correlation profiles. When no financial instrument is selected yet, it
@@ -3078,7 +3125,7 @@ function OpportunityCostLens({ financialSel, physicalSel, setRData }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // RD STAGE 7 — Financial reserves & sequencing
 // ─────────────────────────────────────────────────────────────────────────────
-// Distinct from Stage 4 (which opportunity to pursue): this stage is about capital
+// Distinct from Stage 5 (which opportunity to pursue): this stage is about capital
 // placement and timing — where reserve money sits, and in what order to fund the
 // equipment reserve, diversify income, and layer in longer-horizon investments.
 function RD7({ rd, setRData, fa }) {
@@ -3109,7 +3156,7 @@ function RD7({ rd, setRData, fa }) {
 
   return (
     <div>
-      <Head eyebrow="Revenue Diversification · Stage 8" title="Beyond the balance sheet: building financial reserves for what's next" sub="Diversifying income is only half the equation. The other half is knowing where to put the money you've diversified — so it's there when a piece of equipment fails or a new opportunity shows up." />
+      <Head eyebrow="Revenue Diversification · Stage 9" title="Beyond the balance sheet: building financial reserves for what's next" sub="Diversifying income is only half the equation. The other half is knowing where to put the money you've diversified — so it's there when a piece of equipment fails or a new opportunity shows up." />
 
       {/* Equipment reserve calculator */}
       <div style={cardStyle({ borderTop:`4px solid ${T.green}` })}>
@@ -3161,7 +3208,7 @@ function RD7({ rd, setRData, fa }) {
         <div style={{ fontSize:12.5, color:T.fgM, marginBottom:12, lineHeight:1.5 }}>The highest-ROI move for most operations isn't a financial product at all — it's a new income line. Diversify how money comes in before diversifying where it sits once it's in.</div>
         {incomeOpps.length > 0 ? (
           <>
-            <div style={{ fontSize:11.5, fontWeight:700, color:T.dgreen, marginBottom:8 }}>From your Stage 4 selections, these are income-diversification moves:</div>
+            <div style={{ fontSize:11.5, fontWeight:700, color:T.dgreen, marginBottom:8 }}>From your Stage 5 selections, these are income-diversification moves:</div>
             {incomeOpps.map(o => (<div key={o.id} style={{ fontSize:12.5, color:T.navy, padding:"5px 0" }}>✓ {o.label}</div>))}
           </>
         ) : (
@@ -3182,7 +3229,7 @@ function RD7({ rd, setRData, fa }) {
             </div>);
           })}
         </div>
-        <div style={{ fontSize:11.5, color:T.fgS, marginTop:10 }}>Ag-focused mutual funds and ETFs are another option here, though not modeled as a selectable path in Stage 4 since they're a standard brokerage product rather than an ag-specific opportunity.</div>
+        <div style={{ fontSize:11.5, color:T.fgS, marginTop:10 }}>Ag-focused mutual funds and ETFs are another option here, though not modeled as a selectable path in Stage 5 since they're a standard brokerage product rather than an ag-specific opportunity.</div>
       </div>
 
       {/* Sequencing framework */}
@@ -3222,10 +3269,10 @@ function RD8({ rd, fa }) {
   const resources = [["Penn State","Advisory team assembly + insurance review"],["Purdue","Five-lever framework — price, production, cost, balance sheet, people"],["Ohio State","Whole-farm planning + succession"],["Iowa State","Equipment benchmarking for custom farming"],["UKY Center","Specialty crop diversification database"]];
   return (
     <div>
-      <Head eyebrow="Revenue Diversification · Stage 9" title="Revenue Diversification action plan" sub="Your personalized diversification roadmap — ranked by the priority order you set in Stage 7." />
+      <Head eyebrow="Revenue Diversification · Stage 10" title="Revenue Diversification action plan" sub="Your personalized diversification roadmap — ranked by the priority order you set in Stage 8." />
       <div style={{ background:T.navy, borderRadius:10, padding:"20px 24px", marginBottom:16 }}>
         <div style={{ fontSize:11, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", color:T.green, marginBottom:6, display:"flex", alignItems:"center", gap:7 }}>Both modules complete</div>
-        <div style={{ fontSize:19, fontWeight:700, color:"#fff", marginBottom:5, lineHeight:1.2 }}>{sel.length>0 ? `${sel.length} diversification path${sel.length>1?"s":""} identified. ${sel[0].label} is your Priority 1.` : "No paths selected — revisit Stage 4."}</div>
+        <div style={{ fontSize:19, fontWeight:700, color:"#fff", marginBottom:5, lineHeight:1.2 }}>{sel.length>0 ? `${sel.length} diversification path${sel.length>1?"s":""} identified. ${sel[0].label} is your Priority 1.` : "No paths selected — revisit Stage 5."}</div>
         <div style={{ fontSize:12.5, color:"rgba(255,255,255,0.55)" }}>{(b.farmType||"Farm")}{b.revTier?` · ${b.revTier}`:""}</div>
       </div>
       {sel.map((o,idx) => {
@@ -6032,7 +6079,7 @@ function LEG13({ leg, profile }) {
 // than the owner cannot invoke it to stop something, it is not institutional yet.
 
 const VIS_STAGES = [
-  { n:1, label:"Why strategic vision matters" },
+  { n:1, label:"Before you start" },
   { n:2, label:"Core Competencies and Competitive Advantage" },
   { n:3, label:"Sort your capabilities" },
   { n:4, label:"Core values" },
@@ -6240,6 +6287,21 @@ function VIS_INTRO() {
         <li>Your answers from the Maximum Farm Potential assessment load into the next page automatically. You review, edit, or remove them rather than starting from a blank page.</li>
         <li>Each step opens with why it matters and an example, so you can work through it on your own.</li>
         <li>Nothing goes into the final document until you approve it, and approved work updates your farm profile.</li>
+      </ol>
+
+      {sectionHead("The process, and why each step is there")}
+      <ol style={{ margin:0, paddingLeft:22, display:"flex", flexDirection:"column", gap:12, fontSize:14.5, color:T.fg, lineHeight:1.6, maxWidth:760 }}>
+        {[
+          ["Capabilities", "Naming what the operation is good at, and sorting it into advantage, competency or personal strength, shows what a vision can truly build on and what could leave with one person."],
+          ["Core values", "Values are what you will not trade away. Choosing and clarifying them first means the vision reflects the family, not just the numbers."],
+          ["Trade-offs", "Most real decisions pit one good thing against another. Settling in advance which wins keeps the vision from being a list of wishes."],
+          ["Rules", "A value that is not turned into a rule is easy to set aside under pressure. Rules make the values usable on an ordinary Tuesday."],
+          ["Decision coverage", "Checks that your rules speak to the decisions farms actually face, so gaps show up before the decision does."],
+          ["The vision and the document", "Pulls the work into one statement you approve and one document you can hand to a successor, a lender or an advisor."],
+          ["Rollout guide", "A vision only helps if the people it affects hear it. This step plans how to share it and when to review it."],
+        ].map(([h, w]) => (
+          <li key={h}><strong style={{ color:T.navy, fontWeight:600 }}>{h}.</strong> {w}</li>
+        ))}
       </ol>
 
       {sectionHead("Three kinds of capability")}
@@ -7980,7 +8042,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
     {FA_BODY[fa.stage-1]}
   </>;
   const RD_BODY = [
-    <RD1 rd={rd} setRData={setRData} fa={fa} profile={profile} />, <RD2 rd={rd} setRData={setRData} />, <RD3 rd={rd} setRData={setRData} fa={fa} setFA={setFA} goFA={goFA} />,
+    <RD0 />, <RD1 rd={rd} setRData={setRData} fa={fa} profile={profile} />, <RD2 rd={rd} setRData={setRData} />, <RD3 rd={rd} setRData={setRData} fa={fa} setFA={setFA} goFA={goFA} />,
     <RD4 rd={rd} setRData={setRData} fa={fa} />, <RD5 rd={rd} setRData={setRData} />, <RDPolicyEnablers rd={rd} setRData={setRData} />,
     <RD6 rd={rd} setRData={setRData} profile={profile} />, <RD7 rd={rd} setRData={setRData} fa={fa} />, <RD8 rd={rd} fa={fa} />,
   ];

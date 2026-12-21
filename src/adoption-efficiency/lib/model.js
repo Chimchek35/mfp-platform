@@ -24,7 +24,7 @@ export const MOVEMENTS = [
 ];
 
 export const AE_STAGES = [
-  { n: 1, movement: "start", label: "Cover" },
+  { n: 1, movement: "start", label: "Before you start" },
   { n: 2, movement: "baseline", label: "Efficiency baseline" },
   { n: 3, movement: "baseline", label: "Adoption inventory" },
   { n: 4, movement: "review", label: "Post-season review" },
