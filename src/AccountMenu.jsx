@@ -35,7 +35,7 @@ function AuthDialog({ ui, onClose }) {
 
   return createPortal(
     <div role="presentation" onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 80, background: "rgba(14,28,57,.42)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div role="dialog" aria-modal="true" aria-labelledby="mfp-auth-title" onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 400, background: "#fff", borderRadius: 12, boxShadow: "0 20px 60px rgba(14,28,57,.25)", padding: 24, fontFamily: "Geist, system-ui, sans-serif" }}>
+      <div role="dialog" aria-modal="true" aria-labelledby="mfp-auth-title" onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 400, background: "#fff", borderRadius: 12, boxShadow: "0 20px 60px rgba(14,28,57,.25)", padding: 24, fontFamily: "'Open Sans', system-ui, sans-serif" }}>
         <div style={{ fontSize: 10.5, letterSpacing: "0.13em", textTransform: "uppercase", color: T.fgS, marginBottom: 6 }}>Maximum Farm Potential</div>
         <h2 id="mfp-auth-title" style={{ margin: "0 0 6px", fontSize: 21, color: T.navy }}>{creating ? "Create your account" : "Sign in"}</h2>
         <p style={{ margin: "0 0 18px", fontSize: 13.5, color: T.fgM, lineHeight: 1.55 }}>

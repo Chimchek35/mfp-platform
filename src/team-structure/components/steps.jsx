@@ -392,9 +392,6 @@ export function Coverage({ ui, team, update, labor, laborSaving = [] }) {
           ))}
         </div>
       )}
-      {singlePersonRoles(team).length > 0 && (
-        <Provider ui={ui} kind="Pilot partner" title="Gripp">Gripp helps turn what one person knows into written, step-by-step procedures, so {singlePersonRoles(team).map((p) => p.role || p.name).join(", ")} can be covered when that person is away.</Provider>
-      )}
     </div>
   );
 }

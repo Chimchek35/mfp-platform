@@ -15,35 +15,35 @@ export const RECORD_ITEMS = [
     full: "2–3 years of income statements or Schedule F",
     question: "Do you have income statements or Schedule F for the last 2–3 years?",
     why: "Several years of income show what is normal for your farm, not just one good or bad year. Every profitability ratio and the peer comparison start here.",
-    enter: [{ stage: 3, label: "Upload statements (Stage 3)" }, { stage: 5, label: "Type the figures in (Stage 5)" }],
+    enter: [{ stage: 4, label: "Upload statements (Stage 4)" }, { stage: 6, label: "Type the figures in (Stage 6)" }],
   },
   {
     id: "balance", label: "Current balance sheet", flagName: "a current balance sheet",
     full: "A current balance sheet",
     question: "Do you have a balance sheet from the last 12 months?",
     why: "The balance sheet unlocks the liquidity and solvency ratios and shows whether net worth actually grew. Lenders ask for it first.",
-    enter: [{ stage: 5, label: "Enter balance sheet (Stage 5)" }, { stage: 3, label: "Upload it (Stage 3)" }],
+    enter: [{ stage: 6, label: "Enter balance sheet (Stage 6)" }, { stage: 4, label: "Upload it (Stage 4)" }],
   },
   {
     id: "debt", label: "Debt schedule", flagName: "a list of your loans",
     full: "A list of loans with balances and payments",
     question: "Do you have a list of every loan with its balance and payment?",
     why: "Loan balances and payments unlock debt service coverage, the number a lender looks at to decide whether the farm can carry more.",
-    enter: [{ stage: 5, label: "Enter loan figures (Stage 5)" }],
+    enter: [{ stage: 6, label: "Enter loan figures (Stage 6)" }],
   },
   {
     id: "budget", label: "This year's operating budget", flagName: "this year's operating budget",
     full: "This year's operating budget",
     question: "Do you have an operating budget for this year?",
     why: "A budget shows what the year should look like, so cash gaps can be seen before they happen. It also drives the working capital view.",
-    enter: [{ stage: 4, label: "Enter budget (Stage 4)" }],
+    enter: [{ stage: 5, label: "Enter budget (Stage 5)" }],
   },
   {
     id: "inventory", label: "Year-end inventory counts", flagName: "year-end inventory counts",
     full: "Year-end inventory counts (for the accrual view)",
     question: "Do you count grain, livestock and supplies on hand at year end?",
     why: "Inventory counts let us convert cash records to the accrual view, which is the fair way to compare one year with another and with peers.",
-    enter: [{ stage: 1, label: "Open the conversion questions (Stage 1)", question: 3 }],
+    enter: [{ stage: 2, label: "Open the conversion questions (Stage 2)", question: 3 }],
   },
 ];
 
@@ -116,7 +116,7 @@ export const baseRecords = (r) => {
 
 export const patchRecords = (fa, patch) => ({ ...fa, records: { ...baseRecords(fa.records), ...patch } });
 
-export const openRecords = (fa, focus) => patchRecords(fa, { returnTo: fa.stage || 1, focus: focus || null });
+export const openRecords = (fa, focus, forceCover) => patchRecords(fa, { returnTo: fa.stage || 1, focus: focus || null, forceCover: !!forceCover });
 
 export const closeRecords = (fa) => {
   const r = baseRecords(fa.records);
@@ -185,7 +185,7 @@ export function itemStatus(fa, id) {
   let status;
   if (stale) status = "outdated";
   else if (hasEvidence(fa, id)) status = "verified";
-  else if (a[id] === "yes") status = advisor ? "verified" : (baseRecords(fa?.records).reachedStage >= 5 ? "unconfirmed" : "reported");
+  else if (a[id] === "yes") status = advisor ? "verified" : (baseRecords(fa?.records).reachedStage >= 6 ? "unconfirmed" : "reported");
   else status = "missing";
   const label = status === "verified" ? (advisor ? "Confirmed by advisor" : "Confirmed by your figures") : STATUS_CHIP[status];
   return { id, status, label, chip: status === "verified" ? "Confirmed" : STATUS_CHIP[status] };
@@ -234,9 +234,9 @@ export function netWorthGap(fa) {
   return { gap, expected, actual, fires: gap > 0.25 * n("gross") };
 }
 
-// One Flag at a time for FA stages 3–6, in table order.
+// One Flag at a time for FA stages 4–7, in table order.
 export function recordsFlag(fa) {
-  if (!fa || fa.stage < 3 || fa.stage > 6 || recordsViewOpen(fa)) return null;
+  if (!fa || fa.stage < 4 || fa.stage > 7 || recordsViewOpen(fa)) return null;
   const items = recordItems(fa);
   const un = items.find((it) => it.status === "unconfirmed");
   if (un) return { kind: "unconfirmed", focus: un.id, text: `We didn't find ${un.flagName} in your figures. Add it here.`, cta: "Add it" };

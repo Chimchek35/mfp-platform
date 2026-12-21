@@ -48,26 +48,6 @@ export function RecordsCover({ fa, ui, onContinue, onBack }) {
         showFinancialVisual={false}
       />
       <div style={cardStyle()}>
-        <div style={cardLblStyle()}>What it covers</div>
-        <ul style={listStyle(T)}>
-          <li>Which of the five core records you have, and which ones your figures confirm</li>
-          <li>The one next step to take, and why it matters</li>
-          <li>Do-it-yourself options and solution providers for each missing record</li>
-          <li>A simple routine to keep records current, so Financial Analysis stays up to date</li>
-        </ul>
-        <p style={{ fontSize: 14, color: T.fgM, margin: "12px 0 0" }}>About 5 minutes to review. Building a missing record takes from an afternoon to a few weeks, depending on what you have.</p>
-      </div>
-      <div style={cardStyle()}>
-        <div style={cardLblStyle()}>Have on hand</div>
-        <ul style={listStyle(T)}>
-          <li>The last 2–3 tax returns (Schedule F)</li>
-          <li>Your most recent balance sheet, or a lender financial statement</li>
-          <li>Loan statements</li>
-          <li>Any budget or spreadsheet you use</li>
-          <li>Who keeps your books, and in what system</li>
-        </ul>
-      </div>
-      <div style={cardStyle()}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 8 }}>
           <div style={cardLblStyle()}>Your readiness</div>
           <LevelBadge ui={ui} level={level} />

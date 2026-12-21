@@ -34,7 +34,7 @@ export function RecordsCheck({ fa, setFA, ui }) {
     const ready = level >= 2;
     return (
       <div>
-        <Head eyebrow="Financial Analysis · Stage 1" title="Your records check" sub="This only takes a minute and you won't see it again." showFinancialVisual={false} />
+        <Head eyebrow="Financial Analysis · Stage 2" title="Your records check" sub="This only takes a minute and you won't see it again." showFinancialVisual={false} />
         <div style={cardStyle({ borderTop: `4px solid ${ready ? T.green : T.blue}` })}>
           <div style={cardLblStyle()}>{info.name}</div>
           {ready ? (
@@ -66,7 +66,7 @@ export function RecordsCheck({ fa, setFA, ui }) {
 
   return (
     <div>
-      <Head eyebrow="Financial Analysis · Stage 1" title="A 1-minute records check" sub="Five quick questions so we only ask you for what is missing." showFinancialVisual={false} />
+      <Head eyebrow="Financial Analysis · Stage 2" title="A 1-minute records check" sub="Five quick questions so we only ask you for what is missing." showFinancialVisual={false} />
       {RECORD_ITEMS.map((it) => (
         <div key={it.id} style={cardStyle()}>
           <div style={cardLblStyle()}>{it.label}</div>

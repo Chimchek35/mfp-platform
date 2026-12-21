@@ -24,7 +24,7 @@ export function RecordsView({ fa, setFA, ui }) {
   const next = recordsNextStep(fa);
   const [open, setOpen] = useState(r.focus || next?.id || null);
   // A farm that is already analysis-ready is never sent to the cover on its own.
-  const [cover, setCover] = useState(!r.coverSeen && level < 2);
+  const [cover, setCover] = useState(!!r.forceCover || (!r.coverSeen && level < 2));
   const tone = CHIP_TONE(T);
 
   if (cover) {
@@ -32,7 +32,7 @@ export function RecordsView({ fa, setFA, ui }) {
       <RecordsCover
         fa={fa}
         ui={ui}
-        onContinue={() => { setFA((s) => patchRecords(s, { coverSeen: true })); setCover(false); }}
+        onContinue={() => { setFA((s) => patchRecords(s, { coverSeen: true, forceCover: false })); setCover(false); }}
         onBack={() => setFA((s) => closeRecords(s))}
       />
     );
@@ -140,7 +140,7 @@ export function RecordsView({ fa, setFA, ui }) {
       </div>
 
       <div style={{ margin: "4px 0 20px" }}>
-        <button type="button" onClick={() => setFA((s) => ({ ...s, stage: 1, records: { ...baseRecords(s.records), retake: true, checkedAt: null, returnTo: null, focus: null } }))} style={btnStyle("outline")}>Retake the records check</button>
+        <button type="button" onClick={() => setFA((s) => ({ ...s, stage: 2, records: { ...baseRecords(s.records), retake: true, checkedAt: null, returnTo: null, focus: null } }))} style={btnStyle("outline")}>Retake the records check</button>
       </div>
     </div>
   );
