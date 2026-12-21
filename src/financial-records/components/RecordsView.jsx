@@ -55,9 +55,6 @@ export function RecordsView({ fa, setFA, ui }) {
 
       <div style={cardStyle({ borderTop: `4px solid ${level >= 2 ? T.green : T.blue}` })}>
         <div style={cardLblStyle()}>Readiness: {LEVEL_INFO[level].name}</div>
-        {next
-          ? <p style={{ margin: 0, color: T.navy, fontSize: 15, fontWeight: 700 }}>Your next step: {next.label}</p>
-          : <p style={{ margin: 0, color: T.fgM, fontSize: 14 }}>Nothing is missing right now.</p>}
       </div>
 
       {items.map((it) => {

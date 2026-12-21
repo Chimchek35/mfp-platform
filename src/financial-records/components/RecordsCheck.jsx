@@ -27,6 +27,11 @@ export function RecordsCheck({ fa, setFA, ui }) {
     return openRecords(next, unmet[0]?.id || null);
   });
 
+  const skipToWorksheet = () => {
+    setFA((s) => ({ ...patchRecords(s, { answers, checkedAt: today(), retake: false }), stage: 6 }));
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const pill = (active) => ({ ...btnStyle(active ? "primary" : "outline"), padding: "9px 18px", fontSize: 13.5 });
 
   if (done) {
@@ -89,7 +94,8 @@ export function RecordsCheck({ fa, setFA, ui }) {
           )}
         </div>
       ))}
-      <div style={{ display: "flex", justifyContent: "flex-end", margin: "8px 0 18px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", margin: "8px 0 18px" }}>
+        <button type="button" onClick={skipToWorksheet} style={btnStyle("ghost")}>Skip records and enter my figures →</button>
         <button type="button" disabled={!complete} onClick={() => { setAnswers((a) => ({ ...a })); setDone(true); }} style={{ ...btnStyle("primary"), opacity: complete ? 1 : 0.5 }}>See my result →</button>
       </div>
     </div>

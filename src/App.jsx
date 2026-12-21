@@ -8014,7 +8014,6 @@ export default function App() {
     if (isVis) { if (vis.stage<visTotal) goVision(vis.stage+1); else goFA(1); }
     else if (isFA) {
       if (recordsViewOpen(fa)) { setFA(s => closeRecords(s)); if (typeof window!=="undefined") window.scrollTo({ top:0, behavior:"smooth" }); }
-      else if (fa.stage===1) { setFA(s => openRecords({ ...s, stage:2 }, null, true)); if (typeof window!=="undefined") window.scrollTo({ top:0, behavior:"smooth" }); }
       else if (fa.stage<faTotal) goFA(fa.stage+1); else goRD(1);
     }
 else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }

@@ -251,13 +251,10 @@ export function recordsFlag(fa) {
 
 export const recordsGateActive = (fa) => {
   const r = baseRecords(fa?.records);
-  return !!r.retake || (!r.checkedAt && !hasFaFinancialData(fa));
+  return !!r.retake || !r.checkedAt;
 };
 
-export const recordsPromptActive = (fa) => {
-  const r = baseRecords(fa?.records);
-  return !r.retake && !r.checkedAt && hasFaFinancialData(fa) && !r.dismissed.checkPrompt;
-};
+export const recordsPromptActive = () => false;
 
 export const reliabilityTitle = (fa) => {
   const missing = recordItems(fa).filter((it) => it.status !== "verified").map((it) => it.label);
