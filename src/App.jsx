@@ -928,7 +928,7 @@ function FA1Registry({ fa, setFA }) {
 
 // ────────────────────────────────────────────────────────────────────────────
 // FA STAGE 2 — Goal alignment
-// ──────────────����───────────��──────────────────────────────────────────────────
+// ──────────────�����───────────��──────────────────────────────────────────────────
 function FA2({ fa, setFA }) {
   const g = fa.goals;
   const set = (f,v) => setFA(s => ({ ...s, goals:{ ...s.goals, [f]:v } }));
@@ -4580,7 +4580,7 @@ function LegacyVoiceField({ children }) {
 }
 
 const legRow = (label, children, sub) => {
-  const isVoiceAnswer = children?.type === "textarea" || (children?.type === "input" && children?.props?.type === "text");
+  const isVoiceAnswer = children?.type === "textarea" || (children?.type === "input" && [undefined, "text"].includes(children?.props?.type));
   return (
     <div style={{ marginBottom:16 }}>
       <label style={labelStyle}>{label}</label>
@@ -6094,7 +6094,7 @@ const VIS_TESTS = [
     fail:"no", failVerdict:"personal",
     failNote:"Then it is a personal strength rather than something the business owns yet. Very common on a family farm, and the single most useful thing this module can hand to a succession plan." },
   { id:"evidence", label:"The evidence test",
-    q:"What happened in the last two years that proves this is a competitive advantage?",
+    q:"What happened in the last three years that proves this is a competitive advantage?",
     kind:"text",
     failNote:"If nothing specific comes to mind, this may be how you see the operation rather than something you can point to yet. Find a real example, or treat it as a core strength for now." },
   { id:"cost", label:"The cost test",
@@ -6116,7 +6116,7 @@ const VIS_VERDICTS = {
     next:"Decide whether to build it into the business, or plan around the fact that it travels with one person. The Legacy module works that through." },
   evidence: { label:"Worth evidencing", pill:"blank",
     note:"Likely true, and nothing has been written down yet that would show it to a lender, a buyer or a successor.",
-    next:"A single concrete example from the last two years is usually enough to move this." },
+    next:"A single concrete example from the last three years is usually enough to move this." },
   untested: { label:"Not sorted yet", pill:"blank", note:"", next:"" },
 };
 
@@ -6551,7 +6551,7 @@ function VIS1({ vis, setVis, profile, setProfile, goProfile }) {
                 <div style={{ fontSize:12.5, fontWeight:600, color:T.fgM, marginBottom:3 }}>{test.label}</div>
                 <div style={{ fontSize:13.5, color:T.fg, marginBottom:7 }}>{test.q}</div>
                 {test.kind === "text" ? (
-                  <textarea style={inputStyle({ minHeight:52, fontSize:13.5 })} value={t[test.id]||""} onChange={e=>setTest(it.id,test.id,e.target.value)} placeholder="Be specific. A real instance, not a general claim." />
+                  <LegacyVoiceField><textarea style={inputStyle({ minHeight:52, fontSize:13.5 })} value={t[test.id]||""} onChange={e=>setTest(it.id,test.id,e.target.value)} placeholder="Be specific. A real instance, not a general claim." /></LegacyVoiceField>
                 ) : (
                   <div style={{ display:"flex", gap:7 }}>
                     {["yes","no"].map(val => {
@@ -6586,7 +6586,7 @@ function VIS1({ vis, setVis, profile, setProfile, goProfile }) {
                 )}
                 <label style={labelStyle}>{VIS_BUILD_PROMPT.q}</label>
                 <div style={{ fontSize:12, color:T.fgS, marginBottom:6 }}>{VIS_BUILD_PROMPT.hint}</div>
-                <textarea style={inputStyle({ minHeight:52, fontSize:13.5 })} value={it.buildPath||""} onChange={e=>setItem(it.id,{ buildPath:e.target.value })} />
+                <LegacyVoiceField><textarea style={inputStyle({ minHeight:52, fontSize:13.5 })} value={it.buildPath||""} onChange={e=>setItem(it.id,{ buildPath:e.target.value })} /></LegacyVoiceField>
                 {(it.buildPath||"").trim().length > 15 && (
                   <div style={{ marginTop:9 }}><Flag type="ok">That is the thing to build. A competency with a named path to becoming hard to copy is a strategy rather than a description. Worth carrying into your objectives.</Flag></div>
                 )}
@@ -6697,7 +6697,7 @@ function VIS4({ vis, setVis }) {
           <div key={r.id} style={{ border:`1px solid ${T.border}`, borderRadius:8, padding:"13px 15px", marginBottom:11 }}>
             <div style={{ marginBottom:11 }}>
               <label style={labelStyle}>The rule, stated so someone else could apply it</label>
-              <textarea style={inputStyle({ minHeight:54, fontSize:14 })} value={r.statement} onChange={e=>setRule(i,{statement:e.target.value})} placeholder="We do not... / We always... / No decision to... without..." />
+              <LegacyVoiceField><textarea style={inputStyle({ minHeight:54, fontSize:14 })} value={r.statement} onChange={e=>setRule(i,{statement:e.target.value})} placeholder="We do not... / We always... / No decision to... without..." /></LegacyVoiceField>
             </div>
             {items.length > 0 && (
               <div style={{ marginBottom:11 }}>
@@ -6721,11 +6721,11 @@ function VIS4({ vis, setVis }) {
             <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(220px, 1fr))", gap:12 }}>
               <div>
                 <label style={labelStyle}>Who can approve an exception</label>
-                <input style={inputStyle()} value={r.exception} onChange={e=>setRule(i,{exception:e.target.value})} placeholder="A person, role, or group, e.g., the owners together" />
+                <LegacyVoiceField><input style={inputStyle()} value={r.exception} onChange={e=>setRule(i,{exception:e.target.value})} placeholder="A person, role, or group, e.g., the owners together" /></LegacyVoiceField>
               </div>
               <div>
                 <label style={labelStyle}>Who it applies to <span style={{ fontWeight:400, color:T.fgS }}>(optional)</span></label>
-                <input style={inputStyle()} value={r.owner} onChange={e=>setRule(i,{owner:e.target.value})} placeholder="Everyone, a role, or a team, e.g., the crop crew" />
+                <LegacyVoiceField><input style={inputStyle()} value={r.owner} onChange={e=>setRule(i,{owner:e.target.value})} placeholder="Everyone, a role, or a team, e.g., the crop crew" /></LegacyVoiceField>
               </div>
             </div>
             {!r.exception && r.statement && (
@@ -6772,10 +6772,10 @@ function VIS_ROLLOUT({ vis, setVis, goLegacy }) {
                     </select>
                   </label>
                   <label style={{ ...labelStyle, display:"block" }}>When
-                    <input style={inputStyle({ marginTop:6 })} value={row.when||""} onChange={e=>setPlan(p.id,{ when:e.target.value })} placeholder="e.g., before spring planting" />
+                    <LegacyVoiceField><input style={inputStyle({ marginTop:6 })} value={row.when||""} onChange={e=>setPlan(p.id,{ when:e.target.value })} placeholder="e.g., before spring planting" /></LegacyVoiceField>
                   </label>
                   <label style={{ ...labelStyle, display:"block", gridColumn:"1 / -1" }}>What they most need to hear
-                    <input style={inputStyle({ marginTop:6 })} value={row.focus||""} onChange={e=>setPlan(p.id,{ focus:e.target.value })} placeholder="e.g., the land and borrowing rules, and who approves exceptions" />
+                    <LegacyVoiceField><input style={inputStyle({ marginTop:6 })} value={row.focus||""} onChange={e=>setPlan(p.id,{ focus:e.target.value })} placeholder="e.g., the land and borrowing rules, and who approves exceptions" /></LegacyVoiceField>
                   </label>
                 </div>
               )}
@@ -7068,7 +7068,7 @@ function VisStatement({ vis, setVis, profile, goProfile }) {
           {st && (
             <>
               <label style={{ ...labelStyle, marginBottom:0 }}>Your statement (edit freely)
-                <textarea value={text} onChange={e => edit(e.target.value)} style={inputStyle({ minHeight:84, marginTop:6, fontSize:15, lineHeight:1.6 })} />
+                <LegacyVoiceField><textarea value={text} onChange={e => edit(e.target.value)} style={inputStyle({ minHeight:84, marginTop:6, fontSize:15, lineHeight:1.6 })} /></LegacyVoiceField>
               </label>
               <div style={{ fontSize:12, marginTop:5, marginBottom:10, color:wc > MAX_STATEMENT_WORDS ? T.red : T.fgS }}>{wc} / {MAX_STATEMENT_WORDS} words</div>
               {errors.map((m, i) => <Flag key={`e${i}`} type="danger">{m}</Flag>)}
