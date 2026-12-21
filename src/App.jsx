@@ -29,8 +29,8 @@ import { peerClassOf, peerKindOf, peerBand, peerBenchText, surveyShareText, surv
 const FontStyles = () => (
   <style>{`
     *{box-sizing:border-box;}
-  .mfp-root{font-family:"Geist",system-ui,sans-serif;color:#17233d;font-size:16px;line-height:1.65;-webkit-font-smoothing:antialiased;}
-  .mfp-root h1,.mfp-root h2,.mfp-root h3,.mfp-root h4{margin:0;font-family:"Geist",system-ui,sans-serif;font-weight:700;line-height:1.18;letter-spacing:-.015em;}
+  .mfp-root{font-family:"Open Sans",system-ui,sans-serif;color:#17233d;font-size:16px;line-height:1.65;-webkit-font-smoothing:antialiased;}
+  .mfp-root h1,.mfp-root h2,.mfp-root h3,.mfp-root h4{margin:0;font-family:"Open Sans",system-ui,sans-serif;font-weight:700;line-height:1.18;letter-spacing:-.015em;}
     .mfp-root h1{font-size:clamp(24px,2.2vw,30px);}
     .mfp-root h2{font-size:clamp(20px,1.8vw,25px);}
     .mfp-root h3{font-size:18px;}
@@ -928,7 +928,7 @@ function FA1Registry({ fa, setFA }) {
 
 // ────────────────────────────────────────────────────────────────────────────
 // FA STAGE 2 — Goal alignment
-// ──────────────�����───────────��──────────────────────────────────────────────────
+// ──────────────������───────────��──────────────────────────────────────────────────
 function FA2({ fa, setFA }) {
   const g = fa.goals;
   const set = (f,v) => setFA(s => ({ ...s, goals:{ ...s.goals, [f]:v } }));
@@ -6256,7 +6256,7 @@ function VIS_INTRO() {
           </figure>
         </div>
         <div style={{ flex:"1 1 340px", display:"flex", flexDirection:"column", justifyContent:"center", gap:14, paddingLeft:24, borderLeft:`2px solid ${T.div}` }}>
-          <p style={{ ...prose, margin:0, fontSize:15, lineHeight:1.65, textWrap:"pretty" }}>Most of those calls get made on the day, by whoever is standing there. A strategic vision is simply the answer to <strong style={{ color:T.navy, fontWeight:600 }}>&ldquo;what are we trying to be?&rdquo;</strong> written down clearly enough that the next decision can be checked against it, by you, by a successor, or by a lender reading it cold.</p>
+          <p style={{ ...prose, margin:0, fontSize:15, lineHeight:1.65, textWrap:"pretty" }}>A strategic vision is simply the answer to <strong style={{ color:T.navy, fontWeight:600 }}>&ldquo;what are we trying to be?&rdquo;</strong> written down clearly enough that the next decision can be checked against it, by you, by an employee, by a successor, or by a lender reading it cold.</p>
           <p style={{ ...prose, margin:0, fontSize:15, lineHeight:1.65, color:T.fgM, textWrap:"pretty" }}>This module starts with what your farm wants to make possible, then builds a strategic direction from your farm&apos;s reality: what it can actually do, the values that guide it, and the rules that keep decisions on course.</p>
         </div>
       </div>
@@ -6271,10 +6271,10 @@ function VIS_INTRO() {
       {sectionHead("The process, and why each step is there")}
       <ol style={{ margin:0, paddingLeft:22, display:"flex", flexDirection:"column", gap:12, fontSize:14.5, color:T.fg, lineHeight:1.6, maxWidth:760 }}>
         {[
-          ["Capabilities", "Naming what the operation is good at, and sorting it into advantage, competency or personal strength, shows what a vision can truly build on and what could leave with one person."],
-          ["Core values", "Values are what you will not trade away. Choosing and clarifying them first means the vision reflects the family, not just the numbers."],
-          ["Trade-offs", "Most real decisions pit one good thing against another. Settling in advance which wins keeps the vision from being a list of wishes."],
-          ["Rules", "A value that is not turned into a rule is easy to set aside under pressure. Rules make the values usable on an ordinary Tuesday."],
+          ["Capabilities", "Naming what the operation is good at, and sorting it into advantage, competency or personal strength, shows what a vision can truly build on."],
+          ["Core values", "Values are what you will not trade away. Choosing and clarifying them first means the vision reflects the people leading it."],
+          ["Trade-offs", "At times, real decisions pit one good thing against another. Settling in advance which wins keeps the vision from being a list of wishes."],
+          ["Rules", "A value that is not turned into a rule is easy to set aside under pressure. Rules make the values usable in practice."],
           ["Decision coverage", "Checks that your rules speak to the decisions farms actually face, so gaps show up before the decision does."],
           ["The vision and the document", "Pulls the work into one statement you approve and one document you can hand to a successor, a lender or an advisor."],
           ["Rollout guide", "A vision only helps if the people it affects hear it. This step plans how to share it and when to review it."],
@@ -8131,7 +8131,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
         <div style={{ display:"flex", alignItems:"center", gap:8 }}>
           <div style={{ width:30, height:30, borderRadius:"50% 50% 45% 45%", background:"linear-gradient(150deg,#0c4477,#1ca8c9)", display:"grid", placeItems:"center", color:"#fff", fontWeight:800, fontSize:13, letterSpacing:"-.08em" }}>MFP</div>
           <div style={{ display:"flex", flexDirection:"column", lineHeight:1.05 }}>
-            <span style={{ fontFamily:"Geist, system-ui, sans-serif", fontWeight:800, fontSize:16, color:T.navy, letterSpacing:".01em", whiteSpace:"nowrap" }}>MAXIMUM FARM POTENTIAL</span>
+            <span style={{ fontFamily:"'Open Sans', system-ui, sans-serif", fontWeight:800, fontSize:16, color:T.navy, letterSpacing:".01em", whiteSpace:"nowrap" }}>MAXIMUM FARM POTENTIAL</span>
             <span style={{ fontSize:9, color:T.blue, letterSpacing:".18em", fontWeight:700 }}>POWERED BY IDEALYST INNOVATION</span>
           </div>
         </div>
