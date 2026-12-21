@@ -928,7 +928,7 @@ function FA1Registry({ fa, setFA }) {
 
 // ────────────────────────────────────────────────────────────────────────────
 // FA STAGE 2 — Goal alignment
-// ──────────────��───────────��──────────────────────────────────────────────────
+// ──────────────���───────────��──────────────────────────────────────────────────
 function FA2({ fa, setFA }) {
   const g = fa.goals;
   const set = (f,v) => setFA(s => ({ ...s, goals:{ ...s.goals, [f]:v } }));
@@ -7894,7 +7894,11 @@ export default function App() {
   const legPct = Math.round(Math.min(leg.stage,legTotal)/legTotal*100);
   const visPct = Math.round(Math.min(vis.stage,visTotal)/visTotal*100);
   const pct = isAe ? aePct : isTs ? tsPct : isFA ? faPct : isRD ? rdPct : isLeg ? legPct : isVis ? visPct : riskPct;
-  const rdUnlocked = vis.stage >= visTotal && fa.stage >= faTotal;
+  // Dev and preview only, signed out: Revenue Diversification opens without finishing the two
+  // foundation modules (the farm profile and financials already hold generic data). Nothing is
+  // written to the saved record, and production builds keep the real gate.
+  const previewUnlock = import.meta.env.DEV && !accountId;
+  const rdUnlocked = previewUnlock || (vis.stage >= visTotal && fa.stage >= faTotal);
   const PRODUCT_OF_MODULE = { fa:"financial", rd:"revenue", risk:"risk", legacy:"legacy", "eagle-eye":"eagle-eye", ts:"team", ae:"adoption" };
   const isLocked = (product) => !hasAccess(entitlements, product);
   const moduleProduct = PRODUCT_OF_MODULE[module];
