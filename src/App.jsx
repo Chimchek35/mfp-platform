@@ -17,7 +17,7 @@ import { adoptionState } from "./adoption-efficiency/lib/state.js";
 import { AE_DEFAULT, AE_STAGES } from "./adoption-efficiency/lib/model.js";
 import { RecordsCheck } from "./financial-records/components/RecordsCheck.jsx";
 import { RecordsView, RecordsRailRow, RecordsFlag, RecordsPrompt, ReliabilityChip, RecordsHelpLink } from "./financial-records/components/RecordsView.jsx";
-import { RECORD_ITEMS, configureRecords, recordsGateActive, recordsPromptActive, recordsViewOpen, openRecords, recordsNextStep } from "./financial-records/lib/model.js";
+import { RECORD_ITEMS, configureRecords, recordsGateActive, recordsPromptActive, recordsViewOpen, openRecords, closeRecords, recordsNextStep } from "./financial-records/lib/model.js";
 import { MFP_BLOCKS, MFP_UNCOVERED_BLOCKS, isMFPProfile, validateProfile, importProfile, applyOverrides as applyProfileOverrides, computeBlockScores, exportProfile, noProfileSummary, coverageOf, to100, clamp5 } from "./mfp-profile.js";
 import { peerClassOf, peerKindOf, peerBand, peerBenchText, surveyShareText, surveyBlockMean, SURVEY } from "./peer-class.js";
 
@@ -7973,12 +7973,13 @@ export default function App() {
 
   // Empty string means the stage can advance; otherwise it is the reason shown beside the Next button.
   const advanceBlock = useMemo(() => {
+    if (isFA && fa.stage===2 && recordsGateActive(fa)) return "Finish the records check to continue.";
     if (isRD) {
       if (!rdUnlocked) return "Finish Strategic Vision and Financial Analysis first.";
       if (!(rd.data.baseline||{}).revTier) return "Choose a revenue tier to continue.";
     }
     return "";
-  }, [isRD, rd, rdUnlocked]);
+  }, [isRD, rd, rdUnlocked, isFA, fa]);
   const canAdvance = advanceBlock === "";
 
   const faScore = faScoreOf(fa);
@@ -8012,7 +8013,8 @@ export default function App() {
     if (isTs) { if (tsStage<tsTotal) goTeam(tsStage+1); else setModule("profile"); return; }
     if (isVis) { if (vis.stage<visTotal) goVision(vis.stage+1); else goFA(1); }
     else if (isFA) {
-      if (fa.stage===1 && !recordsGateActive(fa)) { setFA(s => openRecords({ ...s, stage:2 })); if (typeof window!=="undefined") window.scrollTo({ top:0, behavior:"smooth" }); }
+      if (recordsViewOpen(fa)) { setFA(s => closeRecords(s)); if (typeof window!=="undefined") window.scrollTo({ top:0, behavior:"smooth" }); }
+      else if (fa.stage===1 && !recordsGateActive(fa)) { setFA(s => openRecords({ ...s, stage:2 })); if (typeof window!=="undefined") window.scrollTo({ top:0, behavior:"smooth" }); }
       else if (fa.stage<faTotal) goFA(fa.stage+1); else goRD(1);
     }
 else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
