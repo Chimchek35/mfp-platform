@@ -140,7 +140,7 @@ export function RecordsView({ fa, setFA, ui }) {
       </div>
 
       <div style={{ margin: "4px 0 20px" }}>
-        <button type="button" onClick={() => setFA((s) => ({ ...s, stage: 1, records: { ...baseRecords(s.records), retake: true, checkedAt: null, returnTo: null, focus: null } }))} style={btnStyle("outline")}>Retake the records check</button>
+        <button type="button" onClick={() => setFA((s) => ({ ...s, stage: 2, records: { ...baseRecords(s.records), retake: true, checkedAt: null, returnTo: null, focus: null } }))} style={btnStyle("outline")}>Retake the records check</button>
       </div>
     </div>
   );

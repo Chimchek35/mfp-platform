@@ -17,7 +17,7 @@ import { adoptionState } from "./adoption-efficiency/lib/state.js";
 import { AE_DEFAULT, AE_STAGES } from "./adoption-efficiency/lib/model.js";
 import { RecordsCheck } from "./financial-records/components/RecordsCheck.jsx";
 import { RecordsView, RecordsRailRow, RecordsFlag, RecordsPrompt, ReliabilityChip, RecordsHelpLink } from "./financial-records/components/RecordsView.jsx";
-import { configureRecords, recordsGateActive, recordsPromptActive, recordsViewOpen, openRecords, recordsNextStep } from "./financial-records/lib/model.js";
+import { RECORD_ITEMS, configureRecords, recordsGateActive, recordsPromptActive, recordsViewOpen, openRecords, recordsNextStep } from "./financial-records/lib/model.js";
 import { MFP_BLOCKS, MFP_UNCOVERED_BLOCKS, isMFPProfile, validateProfile, importProfile, applyOverrides as applyProfileOverrides, computeBlockScores, exportProfile, noProfileSummary, coverageOf, to100, clamp5 } from "./mfp-profile.js";
 import { peerClassOf, peerKindOf, peerBand, peerBenchText, surveyShareText, surveyBlockMean, SURVEY } from "./peer-class.js";
 
@@ -232,8 +232,8 @@ const Head = ({ eyebrow, title, sub, showFinancialVisual = true }) => {
 // DATA
 // ─────────────────────────────────────────────────────────────────────────────
 const FA_STAGES = [
-  { n:1, label:"Your accounting profile" }, { n:2, label:"Enterprise registry & shared costs" },
-  { n:3, label:"Upload your documents" }, { n:4, label:"Budgeting & working capital" }, { n:5, label:"Ratio deep dive" }, { n:6, label:"Peer benchmarking" },
+  { n:1, label:"Before you start" }, { n:2, label:"Your accounting profile" }, { n:3, label:"Enterprise registry & shared costs" },
+  { n:4, label:"Upload your documents" }, { n:5, label:"Budgeting & working capital" }, { n:6, label:"Ratio deep dive" }, { n:7, label:"Peer benchmarking" },
   ];
 
 const BOOK_PREPARER = [
@@ -561,6 +561,91 @@ const parseFinancialCsv = (text) => {
   });
 };
 
+function FAIntro() {
+  const prose = { fontSize:15, color:T.fg, lineHeight:1.7, margin:0 };
+  const sectionHead = (label) => (
+    <div style={{ display:"flex", alignItems:"center", gap:14, margin:"44px 0 20px" }}>
+      <span style={{ fontSize:11, fontWeight:700, letterSpacing:"0.14em", textTransform:"uppercase", color:T.blue, whiteSpace:"nowrap" }}>{label}</span>
+      <span aria-hidden="true" style={{ flex:1, height:1, background:T.border }} />
+    </div>
+  );
+  const steps = (items) => (
+    <ol style={{ margin:0, paddingLeft:22, display:"flex", flexDirection:"column", gap:12, fontSize:14.5, color:T.fg, lineHeight:1.6, maxWidth:760 }}>
+      {items.map(([h, w]) => <li key={h}><strong style={{ color:T.navy, fontWeight:600 }}>{h}.</strong> {w}</li>)}
+    </ol>
+  );
+  const levels = [
+    { h:"Preliminary", dot:T.amber, tint:T.amberL, d:"Some records are missing or only estimated. Every result still appears, and each one is labeled Preliminary so no one mistakes an estimate for a finding.", e:"You have last year's income but no balance sheet yet. Profitability ratios show; liquidity and solvency wait." },
+    { h:"Full", dot:T.moss, tint:T.greenL, d:"Income history, a current balance sheet, a loan list and this year's budget are all confirmed, either by your figures or by an advisor who has seen them.", e:"Your accountant confirms the balance sheet, and the loan list ties to it. Ratios and peer comparisons carry full weight." },
+  ];
+  return (
+    <div>
+      <Head eyebrow="Financial Analysis · Before you start" title="Records first, then analysis" sub="" showFinancialVisual={false} />
+
+      <div style={{ display:"flex", flexWrap:"wrap", alignItems:"stretch", gap:"24px 40px" }}>
+        <div style={{ flex:"1 1 340px", display:"flex", flexDirection:"column", gap:20 }}>
+          <p style={{ margin:0, fontSize:19, lineHeight:1.5, fontWeight:600, color:T.navy, letterSpacing:"-0.01em", textWrap:"pretty" }}>A ratio is only as honest as the records under it. Before the analysis can say how the farm is doing, it has to know what you can back up.</p>
+          <figure style={{ margin:0, display:"flex", flexDirection:"column", gap:10, padding:"16px 20px", background:T.bg, border:`1px solid ${T.border}`, borderRadius:10 }}>
+            <figcaption style={{ fontSize:11, fontWeight:700, letterSpacing:"0.14em", textTransform:"uppercase", color:T.fgM }}>Two questions, in this order</figcaption>
+            <blockquote style={{ margin:0, fontSize:20, lineHeight:1.3, fontWeight:700, color:T.navy, letterSpacing:"-0.015em" }}>&ldquo;What do our records say?&rdquo;</blockquote>
+            <blockquote style={{ margin:0, fontSize:20, lineHeight:1.3, fontWeight:700, color:T.navy, letterSpacing:"-0.015em" }}>&ldquo;How is the farm really doing?&rdquo;</blockquote>
+          </figure>
+        </div>
+        <div style={{ flex:"1 1 340px", display:"flex", flexDirection:"column", justifyContent:"center", gap:14, paddingLeft:24, borderLeft:`2px solid ${T.div}` }}>
+          <p style={{ ...prose, fontSize:15, lineHeight:1.65, textWrap:"pretty" }}>Financial Analysis works in two parts. <strong style={{ color:T.navy, fontWeight:600 }}>Record keeping</strong> checks what you have, how you keep it, and brings it in. <strong style={{ color:T.navy, fontWeight:600 }}>Financial analysis</strong> then reads that record set as ratios and peer comparisons.</p>
+          <p style={{ ...prose, fontSize:15, lineHeight:1.65, color:T.fgM, textWrap:"pretty" }}>You can move ahead with estimates at any point. The work simply tells you how much weight each result can carry.</p>
+        </div>
+      </div>
+
+      {sectionHead("What to have nearby")}
+      <p style={{ ...prose, color:T.fgM, marginBottom:14, maxWidth:680 }}>You do not need these to begin, and the first step only asks whether you have them. They are what the rest of the module reads.</p>
+      <ul style={{ margin:0, paddingLeft:20, display:"flex", flexDirection:"column", gap:6, fontSize:14.5, color:T.fg, lineHeight:1.6, maxWidth:760 }}>
+        {RECORD_ITEMS.map((it) => <li key={it.id}>{it.full}</li>)}
+      </ul>
+
+      {sectionHead("How to start")}
+      <ol style={{ margin:0, paddingLeft:20, display:"flex", flexDirection:"column", gap:8, fontSize:14.5, color:T.fg, lineHeight:1.6, maxWidth:760 }}>
+        <li>The first time through, a short records check asks five yes or no questions. It takes about a minute and you will not see it again unless you retake it.</li>
+        <li>If something is missing, you can work on it first or continue with estimates. Nothing is blocked.</li>
+        <li>Sample figures never count as records. Only numbers you enter, import or have an advisor confirm do.</li>
+        <li>Your answers save as you go, so you can stop and come back.</li>
+      </ol>
+
+      {sectionHead("Part one: record keeping")}
+      {steps([
+        ["Your accounting profile", "Whether you keep books on a cash or accrual basis, who prepares them and where they live decides which ratios can be compared fairly, and where an adjustment is needed."],
+        ["Enterprise registry and shared costs", "Naming each enterprise and how shared costs are split lets profit be read per enterprise, not just for the whole farm."],
+        ["Upload your documents", "Statements and budgets you already have are read in and reviewed by you, so you are not retyping figures."],
+        ["Budgeting and working capital", "Separates profit from timing: what arrives, what is committed and what remains available through the year."],
+      ])}
+
+      {sectionHead("Part two: financial analysis")}
+      {steps([
+        ["Ratio deep dive", "Turns the record set into liquidity, solvency, profitability, repayment and efficiency ratios, each read against what it can honestly say."],
+        ["Peer benchmarking", "Sets your ratios beside similar farms, so you see where the operation stands and where the room to improve is."],
+      ])}
+
+      {sectionHead("Two levels of reliability")}
+      <p style={{ ...prose, color:T.fgM, marginBottom:20, maxWidth:680 }}>Every analysis result carries one of two labels, set by how much of your record set is confirmed. You can improve it at any time by returning to the records check.</p>
+      <dl style={{ margin:0, display:"flex", flexWrap:"wrap", gap:14 }}>
+        {levels.map((t) => (
+          <div key={t.h} style={{ flex:"1 1 240px", display:"flex", flexDirection:"column", background:T.bg, border:`1px solid ${T.border}`, borderRadius:10, overflow:"hidden" }}>
+            <div aria-hidden="true" style={{ height:4, background:t.dot }} />
+            <div style={{ padding:"18px 20px 16px", display:"flex", flexDirection:"column", gap:10, flex:1 }}>
+              <dt style={{ fontSize:16, fontWeight:700, color:T.navy, letterSpacing:"-0.005em" }}>{t.h}</dt>
+              <dd style={{ margin:0, fontSize:14, color:T.fg, lineHeight:1.6, flex:1 }}>{t.d}</dd>
+            </div>
+            <dd style={{ margin:0, padding:"12px 20px 14px", background:t.tint, fontSize:13, color:T.fgM, lineHeight:1.55 }}>
+              <span style={{ display:"block", fontSize:10.5, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", color:T.navy, marginBottom:4 }}>For example</span>
+              {t.e}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 function FA0({ fa, setFA }) {
   const p = fa.accounting || {};
   const q = Number(fa.accountingQuestion || 0);
@@ -571,7 +656,7 @@ function FA0({ fa, setFA }) {
   if (recordsGateActive(fa)) return <RecordsCheck fa={fa} setFA={setFA} ui={recordsUi} />;
   return <div>
     {recordsPromptActive(fa) && <RecordsPrompt fa={fa} setFA={setFA} ui={recordsUi} />}
-    <Head eyebrow="Financial Analysis · Stage 1" title="Start with how you keep the books" sub="First, define what your records can tell us." />
+    <Head eyebrow="Financial Analysis · Stage 2" title="Start with how you keep the books" sub="First, define what your records can tell us." />
     <div style={{ ...cardStyle(), display:q===0?"block":"none" }}><div style={cardLblStyle()}>What accounting basis do you use?</div>
       <Option group="basis" value="cash">Cash basis — I mostly track money when it moves</Option>
       <Option group="basis" value="accrual">Accrual basis — revenue and expenses are matched to the year earned</Option>
@@ -838,7 +923,7 @@ function FA1({ fa, setFA }) {
   const toggle = (k) => setFA(s => ({ ...s, enterprises: s.enterprises.includes(k) ? s.enterprises.filter(x=>x!==k) : [...s.enterprises, k] }));
   return (
     <div>
-      <Head eyebrow="Financial Analysis · Stage 2" title="Enterprise dashboard" sub="Select the enterprises you operate. Each one gets its own ratio scorecard, and this profile flows into the Revenue Diversification module." />
+      <Head eyebrow="Financial Analysis · Stage 3" title="Enterprise dashboard" sub="Select the enterprises you operate. Each one gets its own ratio scorecard, and this profile flows into the Revenue Diversification module." />
       <div style={cardStyle()}>
         <div style={cardLblStyle()}>Select your enterprises</div>
         <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:12 }}>
@@ -907,7 +992,7 @@ function FA1Registry({ fa, setFA }) {
   const add = (kind="other") => { const [,label,unit]=FINANCIAL_ENT_KINDS.find(x=>x[0]===kind)||FINANCIAL_ENT_KINDS[FINANCIAL_ENT_KINDS.length-1]; update({ list:[...list,{ id:`ent-${Date.now()}`, name:label, kind, unit, tracking:"none" }] }); };
   const setRow = (id, patch) => update({ list:list.map(e=>e.id===id?{...e,...patch}:e) });
   return <div>
-    <Head eyebrow="Financial Analysis · Stage 2" title="Build your enterprise registry" sub="Your operation does not have to fit a fixed list. Name each enterprise, describe how well it is tracked, and choose an allocation basis that reflects what actually causes shared costs." />
+    <Head eyebrow="Financial Analysis · Stage 3" title="Build your enterprise registry" sub="Your operation does not have to fit a fixed list. Name each enterprise, describe how well it is tracked, and choose an allocation basis that reflects what actually causes shared costs." />
     <div style={cardStyle()}><div style={cardLblStyle()}>Add your enterprises</div><div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>{FINANCIAL_ENT_KINDS.map(([id,label])=><button key={id} type="button" onClick={()=>add(id)} style={btnStyle("outline")}>+ {label}</button>)}</div>{!list.length&&<Flag type="info">Start with the enterprises that have their own revenue stream or use meaningful amounts of shared equipment, labor, land, or overhead.</Flag>}</div>
     {list.map((e,i)=><div key={e.id} style={cardStyle()}><div style={{ display:"flex", justifyContent:"space-between", gap:12, alignItems:"center", marginBottom:12 }}><input aria-label="Enterprise name" value={e.name} onChange={ev=>setRow(e.id,{name:ev.target.value})} style={inputStyle({ fontSize:17, fontWeight:700, maxWidth:420 })} /><button type="button" onClick={()=>update({list:list.filter(x=>x.id!==e.id)})} style={btnStyle("ghost")}>Remove</button></div><div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))", gap:14 }}><label style={labelStyle}>What kind of enterprise?<select value={e.kind} onChange={ev=>{const k=FINANCIAL_ENT_KINDS.find(x=>x[0]===ev.target.value);setRow(e.id,{kind:k[0],unit:k[2]})}} style={inputStyle()}>{FINANCIAL_ENT_KINDS.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><label style={labelStyle}>How well are costs tracked?<select value={e.tracking||"none"} onChange={ev=>setRow(e.id,{tracking:ev.target.value})} style={inputStyle()}>{FINANCIAL_TRACKING.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><label style={labelStyle}>Annual gross revenue<div style={{ display:"flex", alignItems:"center", gap:6 }}><span style={{ fontSize:13, color:T.fgS }}>$</span><input type="number" value={e.revenue||""} onChange={ev=>setRow(e.id,{revenue:ev.target.value})} placeholder="Most farms know what each thing sold for" style={inputStyle()} /></div></label></div></div>)}
     {(() => {
@@ -943,7 +1028,7 @@ function FA2({ fa, setFA }) {
   const optSty = (on) => ({ padding:"13px 15px", borderRadius:8, border:on?`2px solid ${T.blue}`:`1px solid ${T.border}`, cursor:"pointer", background:on?T.blueL:"#fff", marginBottom:8, transition:"all .12s" });
   return (
     <div>
-      <Head eyebrow="Financial Analysis · Stage 3" title="Goal alignment" sub="These answers shape your ratio deep dive, action plan, and what carries into the Revenue Diversification module." />
+      <Head eyebrow="Financial Analysis · Stage 4" title="Goal alignment" sub="These answers shape your ratio deep dive, action plan, and what carries into the Revenue Diversification module." />
       {Qs.map(q => (
         <div key={q.key} style={cardStyle()}>
           <div style={cardLblStyle()}>{q.title}</div>
@@ -1277,7 +1362,7 @@ const LABOR_TARGETS = {
 };
 const laborTargetFor = (fa) => {
   const list = (((fa||{}).ent||{}).list)||[];
-  if (!list.length) return { target:0.15, basis:"15% general target; add enterprises in Stage 2 to set one from your enterprise mix" };
+  if (!list.length) return { target:0.15, basis:"15% general target; add enterprises in Stage 3 to set one from your enterprise mix" };
   const t = Math.max(...list.map(e => LABOR_TARGETS[e.kind] ?? 0.15));
   const kind = list.find(e => (LABOR_TARGETS[e.kind] ?? 0.15) === t);
   const label = (FINANCIAL_ENT_KINDS.find(k => k[0] === (kind ? kind.kind : "other")) || FINANCIAL_ENT_KINDS[FINANCIAL_ENT_KINDS.length-1])[1];
@@ -1289,7 +1374,7 @@ const laborTargetFor = (fa) => {
 const convReady = (ap) => { const p = ap||{}; if (p.basis === "accrual") return true; const c = p.conv||{}; return c[0] === "yes" && c[1] === "yes"; };
 const basisConfidence = (ap) => {
   const p = ap||{};
-  if (!p.basis) return { level:"Unknown", note:"Accounting basis not recorded in Stage 1." };
+  if (!p.basis) return { level:"Unknown", note:"Accounting basis not recorded in Stage 2." };
   if (p.basis === "accrual") return { level:"High", note:"Accrual figures already reflect when income was earned and costs incurred." };
   const dist = Object.values(p.distortions||{}).filter(v => v === "yes").length;
   if (convReady(p)) return { level:"Medium", note:"Cash basis, but two balance sheets make an accrual conversion possible." };
@@ -1446,7 +1531,7 @@ function RatioRecordsImport({ fa, setFA }) {
   const docs = (fa.documents || []).filter(d => /\.csv$/i.test(d.name || "") && d.pathname);
   const budgetLines = fa.budget?.annualLines || [];
   const budgetPatch = budgetLines.length ? budgetToS3(budgetLines) : {};
-  const budgetName = fa.budget?.annualSource || "Stage 4 budget";
+  const budgetName = fa.budget?.annualSource || "Stage 5 budget";
   const budgetApplied = fa.s3budgetApplied === budgetName;
 
   useEffect(() => {
@@ -1517,13 +1602,13 @@ function RatioRecordsImport({ fa, setFA }) {
         </div>
         <div>
           <label style={labelStyle}>Use a stored document</label>
-          <span style={{ fontSize:11, color:T.fgS, marginBottom:6, display:"block", fontStyle:"italic" }}>CSV files uploaded in Stage 3 are kept with this analysis and can be read into the ratio inputs here.</span>
-          {docs.length === 0 ? <div style={{ fontSize:12.5, color:T.fgM, background:T.bgAlt, borderRadius:8, padding:"10px 12px" }}>No stored CSV documents yet. A balance sheet uploaded on the left is kept here once it has been read, as are CSVs added in Stage 3.</div>
+          <span style={{ fontSize:11, color:T.fgS, marginBottom:6, display:"block", fontStyle:"italic" }}>CSV files uploaded in Stage 4 are kept with this analysis and can be read into the ratio inputs here.</span>
+          {docs.length === 0 ? <div style={{ fontSize:12.5, color:T.fgM, background:T.bgAlt, borderRadius:8, padding:"10px 12px" }}>No stored CSV documents yet. A balance sheet uploaded on the left is kept here once it has been read, as are CSVs added in Stage 4.</div>
             : docs.map(doc => <div key={doc.id} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:10, padding:"8px 0", borderBottom:`1px solid ${T.div}` }}><div style={{ minWidth:0 }}><div style={{ fontSize:12.5, fontWeight:600, color:T.navy, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{doc.name}</div><div style={{ fontSize:11, color:T.fgS }}>{Math.max(1, Math.round((doc.size || 0) / 1024))} KB</div></div><button type="button" onClick={() => useStored(doc)} disabled={busy === doc.id} style={{ ...btnStyle("outline"), fontSize:11.5, padding:"6px 12px", whiteSpace:"nowrap" }}>{busy === doc.id ? "Reading…" : "Read into ratios"}</button></div>)}
         </div>
       </div>
       <div style={{ marginTop:14, background:T.bgAlt, borderRadius:8, padding:"10px 12px", fontSize:12.5, color:T.fgM, lineHeight:1.5 }}>
-        {budgetLines.length ? <><strong style={{ color:T.navy }}>Operating budget ({budgetName}).</strong> {budgetSummary}. Sorted into the Financial inputs tab; principal, family living and income taxes are kept out of operating expenses.</> : <><strong style={{ color:T.navy }}>Operating budget.</strong> Import a budget in Stage 4 (or Stage 3) and its income and expense lines will fill the Financial inputs tab here.</>}
+        {budgetLines.length ? <><strong style={{ color:T.navy }}>Operating budget ({budgetName}).</strong> {budgetSummary}. Sorted into the Financial inputs tab; principal, family living and income taxes are kept out of operating expenses.</> : <><strong style={{ color:T.navy }}>Operating budget.</strong> Import a budget in Stage 5 (or Stage 4) and its income and expense lines will fill the Financial inputs tab here.</>}
       </div>
       {result && <div style={{ marginTop:12 }}><Flag type={result.type === "ok" ? "info" : "warn"}>{result.text}{result.storage && <div style={{ marginTop:6 }}>{result.storage}</div>}</Flag></div>}
     </div>
@@ -1749,7 +1834,7 @@ function FA3({ fa, setFA }) {
           {hasData && !peerClassKnown && (
             <div style={{ marginBottom:12 }}>
               <Flag type="warn">
-                <b>Tier 2 and 3 labels below are read against an assumed class.</b> Only Tier 1 ratios can honestly be read against a fixed strong / watch / vulnerable label. The rest are read as percentiles within a peer class, and yours is incomplete: {peerClass.missing.map(m => m === "tenure (owned land value)" ? "enter owned land value in the Balance sheet tab to set your tenure class" : m === "enterprise type" ? "add your enterprises in Stage 2 to set your enterprise type" : "enter total acres to set your scale band").join("; ")}. Until then they are read against <b>{peerClass.label}</b> rather than your own.
+                <b>Tier 2 and 3 labels below are read against an assumed class.</b> Only Tier 1 ratios can honestly be read against a fixed strong / watch / vulnerable label. The rest are read as percentiles within a peer class, and yours is incomplete: {peerClass.missing.map(m => m === "tenure (owned land value)" ? "enter owned land value in the Balance sheet tab to set your tenure class" : m === "enterprise type" ? "add your enterprises in Stage 3 to set your enterprise type" : "enter total acres to set your scale band").join("; ")}. Until then they are read against <b>{peerClass.label}</b> rather than your own.
               </Flag>
             </div>
           )}
@@ -1841,13 +1926,13 @@ function FA4({ fa, setFA }) {
   );
   return (
     <div>
-      <Head eyebrow="Financial Analysis · Stage 6" title="Peer benchmarking" sub="Compeer Financial and IFBA 2023–24 data. Mid-size row crop, $500K–$5M revenue, Midwest region." />
+      <Head eyebrow="Financial Analysis · Stage 7" title="Peer benchmarking" sub="Compeer Financial and IFBA 2023–24 data. Mid-size row crop, $500K–$5M revenue, Midwest region." />
       {derivedCount === 0 && !R.hasData && (
-        <div style={{ marginBottom:16 }}><Flag type="info">Nothing to benchmark yet. Enter gross farm income, operating expenses and acres in the Stage 5 <b>Financial inputs</b> tab and these figures fill in on their own, or type them below.</Flag></div>
+        <div style={{ marginBottom:16 }}><Flag type="info">Nothing to benchmark yet. Enter gross farm income, operating expenses and acres in the Stage 6 <b>Financial inputs</b> tab and these figures fill in on their own, or type them below.</Flag></div>
       )}
       <div style={cardStyle()}>
         <div style={cardLblStyle()}>Your values</div>
-        <div style={{ fontSize:12.5, color:T.fgM, marginBottom:14, lineHeight:1.5 }}>{R.hasData ? "Pulled from your Stage 5 ratio deep dive. Type over any figure to use a different number, for example a lender's calculation." : "Fill the Stage 5 inputs to have these computed, or enter them directly."}</div>
+        <div style={{ fontSize:12.5, color:T.fgM, marginBottom:14, lineHeight:1.5 }}>{R.hasData ? "Pulled from your Stage 6 ratio deep dive. Type over any figure to use a different number, for example a lender's calculation." : "Fill the Stage 6 inputs to have these computed, or enter them directly."}</div>
         <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:14 }}>
           {B.map(bb => renderField(bb.key, bb.label, bb.unit, `e.g. ${bb.avg}`))}
           {renderField("acres", "Acres farmed", "", "e.g. 1200")}
@@ -2663,7 +2748,7 @@ function RD3({ rd, setRData, fa, setFA, goFA }) {
         {!financial.faHasData && (
           <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:12, flexWrap:"wrap", padding:"12px 14px", background:T.blueL, borderRadius:8, marginBottom:4 }}>
             <span style={{ fontSize:12.5, color:T.navy, lineHeight:1.5 }}>Complete the financial data in Financial Analysis and this lever calculates itself.</span>
-            <button type="button" onClick={()=>goFA(3)} style={{ ...btnStyle("outline"), fontSize:11.5, padding:"6px 14px" }}>Go to Financial Analysis →</button>
+            <button type="button" onClick={()=>goFA(4)} style={{ ...btnStyle("outline"), fontSize:11.5, padding:"6px 14px" }}>Go to Financial Analysis →</button>
           </div>
         )}
         <DerivationRows rows={financial.rows} total={financial.score} color={LEVER_META.risk.color} />
@@ -2676,7 +2761,7 @@ function RD3({ rd, setRData, fa, setFA, goFA }) {
         <LeverHeader cat="asset" score={scores.asset} mode={modes.asset} />
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:12, flexWrap:"wrap", padding:"10px 14px", background:T.bgAlt, borderRadius:8, marginBottom:10 }}>
           <span style={{ fontSize:12, color:T.fgM, lineHeight:1.5 }}>These counts are shared with Financial Analysis, where they form the capacity row of the asset utilization block. Enter them in either place.</span>
-          <button type="button" onClick={()=>goFA(5)} style={{ ...btnStyle("outline"), fontSize:11.5, padding:"6px 14px" }}>See asset utilization reading →</button>
+          <button type="button" onClick={()=>goFA(6)} style={{ ...btnStyle("outline"), fontSize:11.5, padding:"6px 14px" }}>See asset utilization reading →</button>
         </div>
         <div style={{ display:"flex", gap:10, flexWrap:"wrap", marginBottom:6 }}>
           {[["hasStorableCrop","We grow a storable crop (grain, beans, hay)"],["ownsTrucks","We own trucks or trailers"]].map(([k,label]) => { const on = cap.assets[k] !== false; return <label key={k} style={{ display:"flex", alignItems:"center", gap:8, fontSize:12.5, color:T.navy, cursor:"pointer", padding:"8px 12px", border:`1px solid ${T.border}`, borderRadius:8, background:on?T.greenL:"#fff" }}><input type="checkbox" checked={on} onChange={e=>setCap("assets",k,e.target.checked)} />{label}</label>; })}
@@ -3797,7 +3882,7 @@ function NoProfileView({ summary, onFields, onError }) {
           <div style={{ fontSize:12.5, color:T.fg, marginBottom:3 }}>{s.raw}</div>
           <div style={{ fontSize:11.5, color:T.fgS, lineHeight:1.5 }}>{s.detail}</div>
         </div>
-      )) : <div style={{ fontSize:13.5, fontStyle:"italic", color:T.fgS }}>Nothing yet. Revenue concentration scores once two or more enterprises have revenue in Financial Analysis Stage 2; financial records score once the accounting basis and system are set in Stage 1.</div>}
+      )) : <div style={{ fontSize:13.5, fontStyle:"italic", color:T.fgS }}>Nothing yet. Revenue concentration scores once two or more enterprises have revenue in Financial Analysis Stage 3; financial records score once the accounting basis and system are set in Stage 2.</div>}
     </div>
 
     <div style={cardStyle()}>
@@ -3949,7 +4034,7 @@ function AssessmentProfileView({ mfp, scored, coverage, onFields, onError, onExp
     )}
     {blocked.length > 0 && (
       <Flag type="info">
-        {blocked.map(([q]) => q).join(", ")}: a metric exists but the accounting confidence is too low to let it move the score. The assessed score stands until Financial Analysis Stage 1 records balance sheets or fewer tax-timing distortions.
+        {blocked.map(([q]) => q).join(", ")}: a metric exists but the accounting confidence is too low to let it move the score. The assessed score stands until Financial Analysis Stage 2 records balance sheets or fewer tax-timing distortions.
       </Flag>
     )}
     <Flag type="info">
@@ -4170,7 +4255,7 @@ function FarmProfilePage({ profile, setProfile, fa, rd, goFA, goRD, goRisk, goLe
           <div style={{ background:T.bgAlt, border:`1px solid ${T.border}`, borderRadius:10, padding:"14px 16px" }}>
             <div style={{ display:"flex", alignItems:"center", gap:5, marginBottom:8 }}>
               <span style={{ fontSize:10.5, fontWeight:700, color:T.fgS, textTransform:"uppercase", letterSpacing:"0.05em" }}>Diversification concentration</span>
-              <span title={entHHI ? "Effective revenue streams (inverse Herfindahl-Hirschman Index) from the revenue entered against each enterprise in Financial Analysis Stage 2. Scale-free, so it compares across any size of operation." : "A source count until revenue is entered against each enterprise in Financial Analysis Stage 2. A count cannot see concentration."} style={{ fontSize:11, color:T.fgS, cursor:"help" }}>ⓘ</span>
+              <span title={entHHI ? "Effective revenue streams (inverse Herfindahl-Hirschman Index) from the revenue entered against each enterprise in Financial Analysis Stage 3. Scale-free, so it compares across any size of operation." : "A source count until revenue is entered against each enterprise in Financial Analysis Stage 3. A count cannot see concentration."} style={{ fontSize:11, color:T.fgS, cursor:"help" }}>ⓘ</span>
             </div>
             {entHHI && entHHI.count >= 2 ? (<>
               <span style={pillStyle(entHHI.effective>=3.5?"strong":entHHI.effective>=1.8?"watch":"vuln")}>{entHHI.effective.toFixed(2)} effective streams</span>
@@ -4216,7 +4301,7 @@ function FarmProfilePage({ profile, setProfile, fa, rd, goFA, goRD, goRisk, goLe
       <div style={cardStyle({ borderTop:`4px solid ${T.green}` })}>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:14 }}>
           <div style={cardLblStyle({ marginBottom:0 })}>Whole-farm financial health</div>
-          {!faHasData && <button onClick={()=>goFA(3)} style={{ ...btnStyle("outline"), fontSize:11.5, padding:"6px 14px" }}>Go to Financial Analysis →</button>}
+          {!faHasData && <button onClick={()=>goFA(4)} style={{ ...btnStyle("outline"), fontSize:11.5, padding:"6px 14px" }}>Go to Financial Analysis →</button>}
         </div>
         {faHasData ? (
           <>
@@ -7988,7 +8073,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
       if (input) input.value = "";
     };
     const remove = id => setFA(s => ({ ...s, documents:(s.documents||[]).filter(doc=>doc.id!==id) }));
-    return <div><Head eyebrow="Financial Analysis · Stage 3" title="Upload your documents" sub="Bring the records you trust; we will keep source and assumption visible." /><div style={cardStyle({ borderTop:`4px solid ${T.blue}` })}><div style={cardLblStyle()}>Choose files to review</div><p style={{ color:T.fgM, fontSize:13.5, lineHeight:1.6, marginTop:0 }}>Upload statements, enterprise reports, tax summaries, budgets, or CSV exports. PDF, CSV, XLS, XLSX, and common image files up to {MAX_DOC_MB} MB each are supported.</p><input type="file" multiple accept=".pdf,.csv,.xls,.xlsx,.png,.jpg,.jpeg" onChange={e=>addDocs(e.target.files, e.target)} disabled={uploading} style={{ width:"100%", padding:16, border:`1px dashed ${T.blue}`, borderRadius:8, background:T.blueL }} /><div style={{ marginTop:10, color:T.fgS, fontSize:12 }}>{uploading?"Storing documents securely…":"Documents are stored privately and remain associated with this analysis."}</div>{uploadErrors.length>0 && <div style={{ marginTop:12 }}><Flag type="warn"><strong>Not stored.</strong>{uploadErrors.map((m,i)=><div key={i} style={{ marginTop:4 }}>{m}</div>)}</Flag></div>}</div>{docs.length===0?<div style={cardStyle({ background:T.bgAlt })}><div style={{ color:T.fgM, fontSize:13.5 }}>No documents uploaded yet. You can continue with estimates, or add the records you trust most.</div></div>:<div style={cardStyle()}><div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10 }}><div style={cardLblStyle()}>Documents in this analysis</div><span style={{ fontSize:12, color:T.fgS }}>{docs.length} file{docs.length===1?"":"s"}</span></div>{docs.map(doc=><div key={doc.id} style={{ display:"flex", justifyContent:"space-between", gap:12, alignItems:"center", padding:"11px 0", borderBottom:`1px solid ${T.div}` }}><div><strong style={{ color:T.navy, fontSize:13 }}>{doc.name}</strong><div style={{ color:T.fgS, fontSize:12, marginTop:3 }}>{doc.type} · {Math.max(1,Math.round(doc.size/1024))} KB · {doc.status}</div></div><button type="button" onClick={()=>remove(doc.id)} style={btnStyle("ghost")}>Remove</button></div>)}</div>}<div style={cardStyle({ background:T.blueL, borderColor:"#c8d9e8" })}><strong>Review before using</strong><p style={{ margin:"5px 0 0", color:T.fgM, fontSize:13, lineHeight:1.5 }}>A document can be accurate and still use a different period, allocation method, or accounting basis. The next steps keep source and assumption visible.</p></div></div>;
+    return <div><Head eyebrow="Financial Analysis · Stage 4" title="Upload your documents" sub="Bring the records you trust; we will keep source and assumption visible." /><div style={cardStyle({ borderTop:`4px solid ${T.blue}` })}><div style={cardLblStyle()}>Choose files to review</div><p style={{ color:T.fgM, fontSize:13.5, lineHeight:1.6, marginTop:0 }}>Upload statements, enterprise reports, tax summaries, budgets, or CSV exports. PDF, CSV, XLS, XLSX, and common image files up to {MAX_DOC_MB} MB each are supported.</p><input type="file" multiple accept=".pdf,.csv,.xls,.xlsx,.png,.jpg,.jpeg" onChange={e=>addDocs(e.target.files, e.target)} disabled={uploading} style={{ width:"100%", padding:16, border:`1px dashed ${T.blue}`, borderRadius:8, background:T.blueL }} /><div style={{ marginTop:10, color:T.fgS, fontSize:12 }}>{uploading?"Storing documents securely…":"Documents are stored privately and remain associated with this analysis."}</div>{uploadErrors.length>0 && <div style={{ marginTop:12 }}><Flag type="warn"><strong>Not stored.</strong>{uploadErrors.map((m,i)=><div key={i} style={{ marginTop:4 }}>{m}</div>)}</Flag></div>}</div>{docs.length===0?<div style={cardStyle({ background:T.bgAlt })}><div style={{ color:T.fgM, fontSize:13.5 }}>No documents uploaded yet. You can continue with estimates, or add the records you trust most.</div></div>:<div style={cardStyle()}><div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10 }}><div style={cardLblStyle()}>Documents in this analysis</div><span style={{ fontSize:12, color:T.fgS }}>{docs.length} file{docs.length===1?"":"s"}</span></div>{docs.map(doc=><div key={doc.id} style={{ display:"flex", justifyContent:"space-between", gap:12, alignItems:"center", padding:"11px 0", borderBottom:`1px solid ${T.div}` }}><div><strong style={{ color:T.navy, fontSize:13 }}>{doc.name}</strong><div style={{ color:T.fgS, fontSize:12, marginTop:3 }}>{doc.type} · {Math.max(1,Math.round(doc.size/1024))} KB · {doc.status}</div></div><button type="button" onClick={()=>remove(doc.id)} style={btnStyle("ghost")}>Remove</button></div>)}</div>}<div style={cardStyle({ background:T.blueL, borderColor:"#c8d9e8" })}><strong>Review before using</strong><p style={{ margin:"5px 0 0", color:T.fgM, fontSize:13, lineHeight:1.5 }}>A document can be accurate and still use a different period, allocation method, or accounting basis. The next steps keep source and assumption visible.</p></div></div>;
   }
   function FABudget({ fa, setFA }) {
     const [budgetTab, setBudgetTab] = useState("annual");
@@ -8009,19 +8094,19 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
     const annualLines=Array.isArray(b.annualLines)?b.annualLines:[]; const available=n("cash")+n("line")-n("committed")-n("debt"); const gap=Math.max(0,-available); const fields=[["cash","Cash available today","0"],["line","Available operating line","0"],["committed","Committed bills and inputs","0"],["debt","Debt service due before next receipts","0"],["receipts","Expected receipts before next major payment","0"]];
     const annualRows = [["Revenue", annualIncome], ["Operating expenses", annualExpenses], ["Net operating cash", annualIncome-annualExpenses]];
     const accrualRows = [["Revenue earned", annualIncome], ["Expenses incurred", annualExpenses], ["Net farm income", annualIncome-annualExpenses]];
-    return <div><Head eyebrow="Financial Analysis · Stage 4" title="Budgeting and working capital" sub="Separate profit from timing: what arrives, what is committed, and what remains available." showFinancialVisual={false} /><div style={{ display:"flex", gap:8, flexWrap:"wrap", borderBottom:`1px solid ${T.border}`, marginBottom:20 }}><button type="button" onClick={()=>setBudgetTab("annual")} style={{ ...btnStyle(budgetTab==="annual"?"primary":"outline"), borderRadius:8, marginBottom:8 }}>Annual operating budget</button><button type="button" onClick={()=>setBudgetTab("working")} style={{ ...btnStyle(budgetTab==="working"?"primary":"outline"), borderRadius:8, marginBottom:8 }}>Working capital</button></div><div style={{ display:budgetTab==="annual"?"block":"none" }}><div style={cardStyle({ borderTop:`4px solid ${T.blue}` })}><div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, flexWrap:"wrap" }}><div><div style={cardLblStyle()}>Annual operating budget</div><p style={{ margin:"4px 0 0", color:T.fgM, fontSize:13, lineHeight:1.5 }}>Plan the year in the same cash and accrual views used by Legacy Acres.</p></div><div style={{ display:"flex", gap:6 }}><button type="button" onClick={()=>setAnnualBasis("cash")} style={btnStyle(annualBasis==="cash"?"primary":"outline")}>Cash view</button><button type="button" onClick={()=>setAnnualBasis("accrual")} style={btnStyle(annualBasis==="accrual"?"primary":"outline")}>Accrual view</button></div></div><div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))", gap:12, marginTop:18 }}>{(annualBasis==="cash"?annualRows:accrualRows).map(([label,value],i)=><div key={label} style={{ padding:16, borderRadius:10, background:i===2?T.greenL:T.bgAlt, border:`1px solid ${i===2?T.green:T.border}` }}><div style={{ fontSize:11, color:T.fgS, textTransform:"uppercase", letterSpacing:".06em", fontWeight:700 }}>{label}</div><div style={{ marginTop:8, fontSize:25, color:i===2?T.green:T.navy, fontWeight:800 }}>${value.toLocaleString()}</div><div style={{ marginTop:5, fontSize:12, color:T.fgS }}>{annualBasis==="cash"?"Timing based on money received and paid":"Economic activity earned or incurred during the year"}</div></div>)}</div>{!hasAnnual && <div style={{ marginTop:12, fontSize:12.5, color:T.fgS, fontStyle:"italic" }}>Showing working-capital figures as a stand-in. Import a budget CSV or enter annual totals below to see the year.</div>}<div style={{ marginTop:18, padding:14, background:T.blueL, borderRadius:10, color:T.fgM, fontSize:13, lineHeight:1.55 }}><strong>{annualBasis==="cash"?"Cash view:" : "Accrual view:"}</strong> {annualBasis==="cash"?"Shows liquidity and when receipts and payments move through the operation.":"Shows the operating result after matching revenue and expenses to the period they belong to, regardless of payment timing."}</div></div>
+    return <div><Head eyebrow="Financial Analysis · Stage 5" title="Budgeting and working capital" sub="Separate profit from timing: what arrives, what is committed, and what remains available." showFinancialVisual={false} /><div style={{ display:"flex", gap:8, flexWrap:"wrap", borderBottom:`1px solid ${T.border}`, marginBottom:20 }}><button type="button" onClick={()=>setBudgetTab("annual")} style={{ ...btnStyle(budgetTab==="annual"?"primary":"outline"), borderRadius:8, marginBottom:8 }}>Annual operating budget</button><button type="button" onClick={()=>setBudgetTab("working")} style={{ ...btnStyle(budgetTab==="working"?"primary":"outline"), borderRadius:8, marginBottom:8 }}>Working capital</button></div><div style={{ display:budgetTab==="annual"?"block":"none" }}><div style={cardStyle({ borderTop:`4px solid ${T.blue}` })}><div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, flexWrap:"wrap" }}><div><div style={cardLblStyle()}>Annual operating budget</div><p style={{ margin:"4px 0 0", color:T.fgM, fontSize:13, lineHeight:1.5 }}>Plan the year in the same cash and accrual views used by Legacy Acres.</p></div><div style={{ display:"flex", gap:6 }}><button type="button" onClick={()=>setAnnualBasis("cash")} style={btnStyle(annualBasis==="cash"?"primary":"outline")}>Cash view</button><button type="button" onClick={()=>setAnnualBasis("accrual")} style={btnStyle(annualBasis==="accrual"?"primary":"outline")}>Accrual view</button></div></div><div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))", gap:12, marginTop:18 }}>{(annualBasis==="cash"?annualRows:accrualRows).map(([label,value],i)=><div key={label} style={{ padding:16, borderRadius:10, background:i===2?T.greenL:T.bgAlt, border:`1px solid ${i===2?T.green:T.border}` }}><div style={{ fontSize:11, color:T.fgS, textTransform:"uppercase", letterSpacing:".06em", fontWeight:700 }}>{label}</div><div style={{ marginTop:8, fontSize:25, color:i===2?T.green:T.navy, fontWeight:800 }}>${value.toLocaleString()}</div><div style={{ marginTop:5, fontSize:12, color:T.fgS }}>{annualBasis==="cash"?"Timing based on money received and paid":"Economic activity earned or incurred during the year"}</div></div>)}</div>{!hasAnnual && <div style={{ marginTop:12, fontSize:12.5, color:T.fgS, fontStyle:"italic" }}>Showing working-capital figures as a stand-in. Import a budget CSV or enter annual totals below to see the year.</div>}<div style={{ marginTop:18, padding:14, background:T.blueL, borderRadius:10, color:T.fgM, fontSize:13, lineHeight:1.55 }}><strong>{annualBasis==="cash"?"Cash view:" : "Accrual view:"}</strong> {annualBasis==="cash"?"Shows liquidity and when receipts and payments move through the operation.":"Shows the operating result after matching revenue and expenses to the period they belong to, regardless of payment timing."}</div></div>
       <div style={cardStyle({ borderTop:`4px solid ${T.green}` })}><div style={cardLblStyle()}>Bring in your operating budget</div><p style={{ color:T.fgM, fontSize:13, lineHeight:1.5, marginTop:0 }}>Upload the budget as CSV: line items down the side with a Total, Budget or Annual column, or one column per month. Income and expenses can be separate sections, a Type column, or just the line-item names.</p><input type="file" accept=".csv,text/csv" onChange={importCSV} style={{ width:"100%", padding:14, border:`1px dashed ${T.green}`, borderRadius:8, background:T.greenL }} />{fa.transactions?.error ? <div style={{ marginTop:12 }}><Flag type="warn"><strong>{fa.transactions.name}</strong>: {fa.transactions.error}</Flag></div> : fa.transactions?.rows?.length ? <div style={{ marginTop:10, fontSize:12.5, color:T.fgM }}>{txSummary.layout==="budget" ? <>Read <b>{fa.transactions.name}</b> as a budget: income <b style={{ color:T.green }}>${Math.round(txSummary.inflow).toLocaleString()}</b>, expenses <b style={{ color:T.red }}>${Math.round(txSummary.outflow).toLocaleString()}</b>, {txSummary.lines.length} line items.{!(sources.annualIncome==="import"&&sources.annualExpenses==="import") && <button type="button" onClick={()=>useImport(["annualIncome","annualExpenses"])} style={{ ...btnStyle("outline"), fontSize:12, padding:"6px 12px", marginLeft:10 }}>Use as annual operating budget</button>}</> : txSummary.amountCol ? <><b>{fa.transactions.name}</b> looks like a bank or transaction export, not a budget. Its totals are in the Working capital tab; use them here only if they cover a full year.<button type="button" onClick={()=>useImport(["annualIncome","annualExpenses"])} style={{ ...btnStyle("outline"), fontSize:12, padding:"6px 12px", marginLeft:10 }}>Use totals anyway</button></> : <>Could not tell which column holds the money in <b>{fa.transactions.name}</b>. Columns found: {txSummary.headers.map(h=>`“${h}”`).join(", ")}.</>}</div> : <div style={{ marginTop:10, color:T.fgS, fontSize:12 }}>No budget imported yet.</div>}</div>
       <div style={cardStyle()}><div style={cardLblStyle()}>Annual totals</div><div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))", gap:12 }}>{[["annualIncome","Annual income (revenue)"],["annualExpenses","Annual operating expenses"]].map(([key,label])=><label key={key} style={labelStyle}>{label}{sources[key]==="import" && <span style={{ marginLeft:6, fontSize:10.5, fontWeight:700, color:T.green, textTransform:"uppercase", letterSpacing:".04em" }}>From import</span>}<input type="number" min="0" step="1000" placeholder="0" value={b[key]||""} onChange={e=>set(key,e.target.value)} style={inputStyle(sources[key]==="import"?{ borderColor:T.green, background:T.greenL }:undefined)} /></label>)}</div>{b.annualSource && annualLines.length>0 && <div style={{ marginTop:16 }}><div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", gap:10, flexWrap:"wrap" }}><div style={{ fontSize:12.5, fontWeight:700, color:T.navy }}>Line items from {b.annualSource}</div><span style={{ fontSize:11.5, color:T.fgS }}>{annualLines.length} lines · subtotal rows skipped</span></div><div style={{ marginTop:8, maxHeight:320, overflowY:"auto", border:`1px solid ${T.border}`, borderRadius:8 }}>{["in","out"].map(dir=>{ const rows=annualLines.filter(l=>l.dir===dir); if(!rows.length) return null; return <div key={dir}><div style={{ padding:"7px 12px", fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:".06em", color:dir==="in"?T.green:T.red, background:T.bgAlt }}>{dir==="in"?"Income":"Expenses"}</div>{rows.map((l,i)=><div key={i} style={{ display:"flex", justifyContent:"space-between", gap:12, padding:"7px 12px", borderTop:`1px solid ${T.div}`, fontSize:12.5 }}><span style={{ color:T.fg, minWidth:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{l.label}</span><span style={{ fontVariantNumeric:"tabular-nums", color:T.navy, fontWeight:600, flexShrink:0 }}>${Math.round(l.amount).toLocaleString()}</span></div>)}</div>; })}</div></div>}</div></div><div style={{ display:budgetTab==="working"?"block":"none" }}><img src="/financial-analysis-dashboard.png" alt="Financial analysis dashboard connecting cash flow, budgets, working capital, and benchmarking" style={{ width:"100%", maxHeight:140, objectFit:"cover", borderRadius:16, marginBottom:22, opacity:.85 }} /><div style={cardStyle({ borderTop:`4px solid ${T.green}` })}><div style={cardLblStyle()}>Import ongoing transactions</div><p style={{ color:T.fgM, fontSize:13, lineHeight:1.5, marginTop:0 }}>Bring in a bank or accounting CSV to support the budget and working-capital view. The imported rows stay available in this analysis session.</p><input type="file" accept=".csv,text/csv" onChange={importCSV} style={{ width:"100%", padding:14, border:`1px dashed ${T.green}`, borderRadius:8, background:T.greenL }} />{fa.transactions?.error ? <div style={{ marginTop:12 }}><Flag type="warn"><strong>{fa.transactions.name}</strong>: {fa.transactions.error}</Flag></div> : fa.transactions?.rows?.length ? <div style={{ marginTop:10 }}><div style={{ color:T.green, fontSize:12, fontWeight:600 }}>{fa.transactions.name} · {fa.transactions.rows.length} rows imported{txSummary.span ? ` · ${txSummary.span}` : ""}</div>{txSummary.amountCol ? <div style={{ display:"flex", gap:18, flexWrap:"wrap", marginTop:8, fontSize:12.5, color:T.fgM }}><span>{txSummary.layout==="budget"?"Budgeted income":"Money in"} <b style={{ color:T.green }}>${Math.round(txSummary.inflow).toLocaleString()}</b></span><span>{txSummary.layout==="budget"?"Budgeted expenses":"Money out"} <b style={{ color:T.red }}>${Math.round(txSummary.outflow).toLocaleString()}</b></span><span>Net <b style={{ color:T.navy }}>{txSummary.net<0?"-":""}${Math.abs(Math.round(txSummary.net)).toLocaleString()}</b></span><span style={{ color:T.fgS }}>{txSummary.layout==="budget"?`read as a budget, line items by “${txSummary.amountCol}”`:`from the “${txSummary.amountCol}” column`}</span></div> : <div style={{ marginTop:6, fontSize:12, color:T.fgS }}>Could not tell which column holds the money. Bank exports need an Amount or Debit/Credit column; budgets need a Total, Budget or Annual column, or one column per month. Columns found: {txSummary.headers.length ? txSummary.headers.map(h=>`“${h}”`).join(", ") : "none"}.</div>}{txSummary.amountCol && <div style={{ display:"flex", gap:8, flexWrap:"wrap", alignItems:"center", marginTop:10 }}><button type="button" onClick={()=>useImport(["committed"])} style={{ ...btnStyle("outline"), fontSize:12, padding:"6px 12px" }}>{txSummary.layout==="budget"?"Use budgeted expenses as committed bills":"Use money out as committed bills"}</button><button type="button" onClick={()=>useImport(["receipts"])} style={{ ...btnStyle("outline"), fontSize:12, padding:"6px 12px" }}>{txSummary.layout==="budget"?"Use budgeted income as expected receipts":"Use money in as expected receipts"}</button>{txSummary.layout==="budget" && <button type="button" onClick={()=>{ useImport(["annualIncome","annualExpenses"]); setBudgetTab("annual"); }} style={{ ...btnStyle("outline"), fontSize:12, padding:"6px 12px" }}>Use as annual operating budget</button>}<span style={{ fontSize:11.5, color:T.fgS }}>{sources.committed==="import"||sources.receipts==="import" ? "Filled from this file. Editing a field by hand keeps your figure." : "Replaces what is in the field now."}</span></div>}</div> : <div style={{ marginTop:10, color:T.fgS, fontSize:12 }}>No CSV imported yet.</div>}</div><div style={cardStyle()}><div style={cardLblStyle()}>Near-term cash position</div><div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))", gap:12 }}>{fields.map(([key,label,placeholder])=><label key={key} style={labelStyle}>{label}{sources[key]==="import" && <span style={{ marginLeft:6, fontSize:10.5, fontWeight:700, color:T.green, textTransform:"uppercase", letterSpacing:".04em" }}>From import</span>}<input type="number" min="0" step="100" placeholder={placeholder} value={b[key]||""} onChange={e=>set(key,e.target.value)} style={inputStyle(sources[key]==="import"?{ borderColor:T.green, background:T.greenL }:undefined)} /></label>)}</div></div><div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))", gap:14 }}><div style={cardStyle({ borderTop:`4px solid ${available>=0?T.green:T.red}`, marginBottom:0 })}><div style={cardLblStyle()}>Working capital before receipts</div><div style={{ fontSize:30, fontWeight:800, color:available>=0?T.green:T.red }}>{available<0?"-":""}${Math.abs(available).toLocaleString()}</div><div style={{ color:T.fgM, fontSize:13, marginTop:5 }}>{available>=0?"Positive room after committed obligations.":`Potential shortfall of $${gap.toLocaleString()} before the next receipts.`}</div></div><div style={cardStyle({ borderTop:`4px solid ${T.blue}`, marginBottom:0 })}><div style={cardLblStyle()}>Receipts to plan against</div><div style={{ fontSize:30, fontWeight:800, color:T.blue }}>${n("receipts").toLocaleString()}</div><div style={{ color:T.fgM, fontSize:13, marginTop:5 }}>Use confirmed timing where possible; estimates should be labeled.</div></div></div><div style={cardStyle({ background:T.blueL, borderColor:"#c8d9e8" })}><strong>What this is for</strong><p style={{ margin:"5px 0 0", color:T.fgM, fontSize:13, lineHeight:1.5 }}>This is a planning screen, not a borrowing recommendation. It highlights when to ask your accountant, lender, or advisor to review timing, terms, and contingency options.</p></div></div>
 </div>
   }
   const FA_BODY = [
-  <FA0 fa={fa} setFA={setFA} />, <FA1Registry fa={fa} setFA={setFA} />,
+  <FAIntro />, <FA0 fa={fa} setFA={setFA} />, <FA1Registry fa={fa} setFA={setFA} />,
   <FADocuments fa={fa} setFA={setFA} />, <FABudget fa={fa} setFA={setFA} />, <FA3 fa={fa} setFA={setFA} />, <FA4 fa={fa} setFA={setFA} />,
   ];
   const recordsUi = { T, cardStyle, cardLblStyle, btnStyle, inputStyle, Flag, Head };
   const faBody = recordsViewOpen(fa) ? <RecordsView fa={fa} setFA={setFA} ui={recordsUi} /> : <>
-    {fa.stage >= 3 && fa.stage <= 6 && <RecordsFlag fa={fa} setFA={setFA} ui={recordsUi} />}
-    {(fa.stage === 5 || fa.stage === 6) && <ReliabilityChip fa={fa} ui={recordsUi} />}
+    {fa.stage >= 4 && fa.stage <= 7 && <RecordsFlag fa={fa} setFA={setFA} ui={recordsUi} />}
+    {(fa.stage === 6 || fa.stage === 7) && <ReliabilityChip fa={fa} ui={recordsUi} />}
     {FA_BODY[fa.stage-1]}
   </>;
   const RD_BODY = [
@@ -8285,7 +8370,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
           <nav style={{ flex:1, paddingTop:4 }}>
             {isFA ? <>
               <RecordsRailRow fa={fa} setFA={setFA} ui={recordsUi} />
-              {[{ label:"Financial profile", sub:"Accounting, enterprises & goals", start:1, end:2 }, { label:"Document upload", sub:"Source records for review", start:3, end:3 }, { label:"Budget & working capital", sub:"Cash flow and accrual planning", start:4, end:4 }, { label:"Peer benchmarking & ratio scorecard", sub:"Performance context", start:5, end:6 }].map((item,i) => { const active=stage>=item.start&&stage<=item.end; const done=stage>item.end; return <div key={item.label} onClick={()=>goFA(item.start)} style={{ display:"flex", alignItems:"flex-start", gap:11, padding:"13px 16px", cursor:"pointer", background:active?"rgba(123,191,50,0.14)":"transparent", borderLeft:active?`3px solid ${T.green}`:"3px solid transparent" }}><div style={{ width:23, height:23, borderRadius:"50%", flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", fontSize:11, fontWeight:700, background:done?T.green:active?T.blue:"rgba(255,255,255,0.12)", color:done||active?"#fff":"rgba(255,255,255,0.58)" }}>{done?<IconCheckSm size={11}/>:i+1}</div><div><div style={{ fontSize:12.5, fontWeight:active?700:600, color:active?"#fff":done?T.green:"rgba(255,255,255,0.72)", lineHeight:1.35 }}>{item.label}</div><div style={{ fontSize:10.5, color:"rgba(255,255,255,0.45)", lineHeight:1.35, marginTop:3 }}>{item.sub}</div></div></div>; })}
+              {[{ label:"Before you start", sub:"Records first, then analysis", start:1, end:1 }, { label:"Financial profile", sub:"Accounting, enterprises & goals", start:2, end:3 }, { label:"Document upload", sub:"Source records for review", start:4, end:4 }, { label:"Budget & working capital", sub:"Cash flow and accrual planning", start:5, end:5 }, { label:"Peer benchmarking & ratio scorecard", sub:"Performance context", start:6, end:7 }].map((item,i) => { const active=stage>=item.start&&stage<=item.end; const done=stage>item.end; return <div key={item.label} onClick={()=>goFA(item.start)} style={{ display:"flex", alignItems:"flex-start", gap:11, padding:"13px 16px", cursor:"pointer", background:active?"rgba(123,191,50,0.14)":"transparent", borderLeft:active?`3px solid ${T.green}`:"3px solid transparent" }}><div style={{ width:23, height:23, borderRadius:"50%", flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", fontSize:11, fontWeight:700, background:done?T.green:active?T.blue:"rgba(255,255,255,0.12)", color:done||active?"#fff":"rgba(255,255,255,0.58)" }}>{done?<IconCheckSm size={11}/>:i+1}</div><div><div style={{ fontSize:12.5, fontWeight:active?700:600, color:active?"#fff":done?T.green:"rgba(255,255,255,0.72)", lineHeight:1.35 }}>{item.label}</div><div style={{ fontSize:10.5, color:"rgba(255,255,255,0.45)", lineHeight:1.35, marginTop:3 }}>{item.sub}</div></div></div>; })}
             </> : isVis ? <>
               {VIS_STEPS.map(s => ({ label:s.label, sub:s.sub, start:s.from, end:s.to })).map((item,i) => { const active=stage>=item.start&&stage<=item.end; const done=stage>item.end; return <div key={item.label} onClick={()=>goVision(item.start)} style={{ display:"flex", alignItems:"flex-start", gap:11, padding:"13px 16px", cursor:"pointer", background:active?"rgba(123,191,50,0.14)":"transparent", borderLeft:active?`3px solid ${T.green}`:"3px solid transparent" }}><div style={{ width:23, height:23, borderRadius:"50%", flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", fontSize:11, fontWeight:700, background:done?T.green:active?T.blue:"rgba(255,255,255,0.12)", color:done||active?"#fff":"rgba(255,255,255,0.58)" }}>{done?<IconCheckSm size={11}/>:i+1}</div><div><div style={{ fontSize:12.5, fontWeight:active?700:600, color:active?"#fff":done?T.green:"rgba(255,255,255,0.72)", lineHeight:1.35 }}>{item.label}</div><div style={{ fontSize:10.5, color:"rgba(255,255,255,0.45)", lineHeight:1.35, marginTop:3 }}>{item.sub}</div></div></div>; })}
             </> : isAe ? <AdoptionEfficiencyRail ae={ae} setAe={setAe} ui={{ T }} /> : isTs ? <TeamStructureRail ts={ts} setTs={setTs} ui={{ T }} /> : isRisk ? <RiskReadyRail risk={risk} setRisk={setRisk} profile={profile} fa={fa} team={teamForRisk} adoption={adoptionForRisk} /> : stageDefs.map(s => {
