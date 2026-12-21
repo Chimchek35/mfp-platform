@@ -8011,7 +8011,10 @@ export default function App() {
     if (isAe) { if (aeStage<aeTotal) goAdoption(aeStage+1); else setModule("profile"); return; }
     if (isTs) { if (tsStage<tsTotal) goTeam(tsStage+1); else setModule("profile"); return; }
     if (isVis) { if (vis.stage<visTotal) goVision(vis.stage+1); else goFA(1); }
-    else if (isFA) { if (fa.stage<faTotal) goFA(fa.stage+1); else goRD(1); }
+    else if (isFA) {
+      if (fa.stage===1 && !recordsGateActive(fa)) { setFA(s => openRecords({ ...s, stage:2 })); if (typeof window!=="undefined") window.scrollTo({ top:0, behavior:"smooth" }); }
+      else if (fa.stage<faTotal) goFA(fa.stage+1); else goRD(1);
+    }
 else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
   else if (isLeg) { if (leg.stage<legTotal) goLegacy(leg.stage+1); else goRisk(1); }
   else if (isRisk) { if (risk.stage<riskTotal) goRisk(risk.stage+1); else setRisk(s=>({...s,stage:1})); }
