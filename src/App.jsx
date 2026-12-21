@@ -3726,8 +3726,8 @@ const AP_DETAIL = {
     synth:"Succession is the deeper issue here, and capturing what you know is the step that makes a succession plan executable.",
     steps:[["List the 5 to 10 decisions that only you can make today.","Start with the venture only you fully understand."],["Write a one-page checklist or procedure for the top two.",""],["Have a successor shadow you on those, then gradually let them lead.",""]],
     lender:"can review your first list and flag which decisions matter most to the credit relationship.",
-    tools:[["Gripp","step 2","Procedures, task ownership, and document storage for farm teams.","Matched because you run multiple ventures with no single place for procedures."]],
-    toolcount:"1 of 2 available in this area",
+    tools:[],
+    toolcount:"No partner tools in this area yet",
   },
   finanalysis: {
     vm:"Know exactly which acres, enterprises, or products are making you money, and which are burning equity.",
