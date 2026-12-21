@@ -116,7 +116,7 @@ export const baseRecords = (r) => {
 
 export const patchRecords = (fa, patch) => ({ ...fa, records: { ...baseRecords(fa.records), ...patch } });
 
-export const openRecords = (fa, focus) => patchRecords(fa, { returnTo: fa.stage || 1, focus: focus || null });
+export const openRecords = (fa, focus, forceCover) => patchRecords(fa, { returnTo: fa.stage || 1, focus: focus || null, forceCover: !!forceCover });
 
 export const closeRecords = (fa) => {
   const r = baseRecords(fa.records);
