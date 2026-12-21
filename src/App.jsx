@@ -928,7 +928,7 @@ function FA1Registry({ fa, setFA }) {
 
 // ────────────────────────────────────────────────────────────────────────────
 // FA STAGE 2 — Goal alignment
-// ──────────────────────────��──────────────────────────────────────────────────
+// ──────────────��───────────��──────────────────────────────────────────────────
 function FA2({ fa, setFA }) {
   const g = fa.goals;
   const set = (f,v) => setFA(s => ({ ...s, goals:{ ...s.goals, [f]:v } }));
@@ -8118,12 +8118,11 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
   {stageVisual}
   {isVis && <div style={{ display:"flex", flexDirection:"column", gap:4, marginBottom:14, paddingBottom:14, borderBottom:`1px solid ${T.div}` }}>
     <span style={{ fontSize:11.5, fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase", color:T.blue }}>Step {visStepIndex(stage)+1} of {VIS_STEPS.length}</span>
-    <h2 style={{ fontSize:26, fontWeight:750, color:T.navy, margin:0, lineHeight:1.2, textWrap:"balance" }}>{VIS_STEPS[visStepIndex(stage)].label}</h2>
-    <span style={{ fontSize:14, color:T.fgM, lineHeight:1.5 }}>{VIS_STEPS[visStepIndex(stage)].sub}</span>
+    <h2 style={{ fontSize:26, fontWeight:750, color:T.navy, margin:0, lineHeight:1.2, textWrap:"balance" }}>{stage === 1 ? "Before you start" : VIS_STEPS[visStepIndex(stage)].label}</h2>
+    <span style={{ fontSize:14, color:T.fgM, lineHeight:1.5 }}>{stage === 1 ? "Why a strategic vision matters, and how this module works" : VIS_STEPS[visStepIndex(stage)].sub}</span>
   </div>}
   {false && <div style={{ marginBottom:26, borderRadius:16, overflow:"hidden", border:`1px solid ${T.div}`, background:T.bgAlt }}><img src="/strategic-vision-roadmap.png" alt="Strategic vision roadmap from capabilities and values to a statement, profile, and final document" style={{ display:"block", width:"100%", height:150, objectFit:"cover" }} /><div style={{ display:"flex", justifyContent:"space-between", gap:10, padding:"10px 14px", color:T.fgS, fontSize:11.5 }}><span>Build the next decision-ready layer</span><span style={{ color:T.green, fontWeight:700 }}>Stage {stage} of {total}</span></div></div>}
   {!isVis && <div style={{ maxWidth:900, marginBottom:26, color:T.fgS, fontSize:14, lineHeight:1.6 }}>{moduleSupport}</div>}
-  {isVis && stage === 1 && <VisionInlineVisual stageLabel="Core capability → defensible advantage" />}
   {isVis && <VisSequence n={stage} />}
   {body}
   </section>
