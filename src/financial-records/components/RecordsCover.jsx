@@ -1,4 +1,4 @@
-import { LEVEL_INFO, recordsLevel, recordsNextStep } from "../lib/model.js";
+import { LEVEL_INFO, recordsLevel } from "../lib/model.js";
 import { RECORD_PROVIDERS } from "../../shared/record-providers.js";
 
 const LEVEL_SENTENCE = [
@@ -33,12 +33,9 @@ function Provider({ ui, title, kind, children }) {
   );
 }
 
-const listStyle = (T) => ({ margin: 0, paddingLeft: 20, color: T.fg, fontSize: 14.5, lineHeight: 1.6 });
-
 export function RecordsCover({ fa, ui, onContinue, onBack }) {
   const { T, cardStyle, cardLblStyle, btnStyle, Head } = ui;
   const level = recordsLevel(fa);
-  const next = recordsNextStep(fa);
   return (
     <div>
       <Head
@@ -53,7 +50,6 @@ export function RecordsCover({ fa, ui, onContinue, onBack }) {
           <LevelBadge ui={ui} level={level} />
         </div>
         <p style={{ fontSize: 14.5, color: T.fg, margin: 0, lineHeight: 1.55 }}>{LEVEL_SENTENCE[level]}</p>
-        {next && <p style={{ fontSize: 14.5, color: T.navy, fontWeight: 700, margin: "10px 0 0" }}>Your next step: {next.label}</p>}
       </div>
       <div style={cardStyle()}>
         <div style={cardLblStyle()}>Solution providers that can help</div>
