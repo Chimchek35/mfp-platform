@@ -928,7 +928,7 @@ function FA1Registry({ fa, setFA }) {
 
 // ────────────────────────────────────────────────────────────────────────────
 // FA STAGE 2 — Goal alignment
-// ──────────────���───────────��──────────────────────────────────────────────────
+// ──────────────����───────────��──────────────────────────────────────────────────
 function FA2({ fa, setFA }) {
   const g = fa.goals;
   const set = (f,v) => setFA(s => ({ ...s, goals:{ ...s.goals, [f]:v } }));
@@ -2273,34 +2273,13 @@ const scoredOpps = (rd, fa) => { const d=rd.data||{}; const g=d.goals2||{}; cons
 // RD STAGE 1 — Before you start
 // ─────────────────────────────────────────────────────────────────────────
 function RD0() {
-  const steps = [
-    { h:"Baseline & readiness", w:"Shows whether the farm is steady enough to take on something new. Diversifying from a weak base adds risk instead of spreading it, so this comes first." },
-    { h:"Goal alignment", w:"Extra income can mean more profit, steadier cash flow, a place for the next generation, or less work. Which one you want decides which ideas are worth considering." },
-    { h:"Human capital, assets & financial capital", w:"An idea only works if you have the people, the equipment and ground, and the money to carry it. Measuring all three keeps you from picking something the farm cannot support." },
-    { h:"Opportunity mapping", w:"Ranks the paths against what you just measured. Choosing your top two or three keeps the rest of the work focused on ideas that fit." },
-    { h:"Barrier & compliance review", w:"Permits, insurance, zoning and licensing can stop a good idea. Finding them before you spend money costs far less than finding them after." },
-    { h:"Policy & grant enablers", w:"Grants and cost-share programs can lower the cost of starting, and many have deadlines. Checking them now means you do not miss help you qualify for." },
-    { h:"Scenario comparison", w:"Puts the paths side by side and has you set a priority order, so the decision rests on the numbers and not on whichever idea sounds best." },
-    { h:"Financial reserves & sequencing", w:"New income does not help if a breakdown or a slow first year drains it. This step sets where the money goes and the order you do things in." },
-    { h:"Action plan", w:"Turns the ranking into a roadmap you can follow, share with a lender or advisor, and revisit each year." },
-  ];
   const list = (items) => <ul style={{ margin:0, paddingLeft:20, display:"flex", flexDirection:"column", gap:6, fontSize:15, lineHeight:1.55, color:T.fg }}>{items.map((x) => <li key={x}>{x}</li>)}</ul>;
   return (
     <div>
-      <Head eyebrow="Revenue Diversification · Before you start" title="Why diversify, and how this module works" sub="A short read before the first step. Nothing to enter on this page." />
+      <Head eyebrow="Revenue Diversification · Before you start" title="Why diversify" sub="A short read before the first step. Nothing to enter on this page." />
       <div style={cardStyle()}>
         <div style={cardLblStyle()}>Why it matters</div>
         <p style={{ fontSize:15, lineHeight:1.6, color:T.fg, margin:0 }}>A farm that depends on one or two sources of income is exposed to a bad price, a bad season, or a lost buyer. Adding income from other sources, whether from the land, the equipment, the labor or your own skills, makes the whole operation steadier. But a new venture that does not fit the farm can cost more than it earns. This module helps you choose paths that fit what the farm can actually do.</p>
-      </div>
-      <div style={cardStyle()}>
-        <div style={cardLblStyle()}>The process, and why each step is there</div>
-        <ol style={{ margin:0, paddingLeft:22, display:"flex", flexDirection:"column", gap:14 }}>
-          {steps.map((s) => (
-            <li key={s.h} style={{ fontSize:15, lineHeight:1.55, color:T.fg }}>
-              <strong style={{ color:T.navy, fontWeight:650 }}>{s.h}.</strong> {s.w}
-            </li>
-          ))}
-        </ol>
       </div>
       <div style={{ display:"flex", flexWrap:"wrap", gap:16 }}>
         <div style={{ ...cardStyle(), flex:"1 1 260px" }}>
