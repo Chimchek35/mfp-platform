@@ -2361,10 +2361,14 @@ function RD0() {
   const list = (items) => <ul style={{ margin:0, paddingLeft:20, display:"flex", flexDirection:"column", gap:6, fontSize:15, lineHeight:1.55, color:T.fg }}>{items.map((x) => <li key={x}>{x}</li>)}</ul>;
   return (
     <div>
-      <Head eyebrow="Revenue Diversification · Before you start" title="Why diversify" sub="A short read before the first step. Nothing to enter on this page." />
-      <div style={cardStyle()}>
-        <div style={cardLblStyle()}>Why it matters</div>
-        <p style={{ fontSize:15, lineHeight:1.6, color:T.fg, margin:0 }}>A farm that depends on one or two sources of income is exposed to a bad price, a bad season, or a lost buyer. Adding income from other sources, whether from the land, the equipment, the labor or your own skills, makes the whole operation steadier. But a new venture that does not fit the farm can cost more than it earns. This module helps you choose paths that fit what the farm can actually do.</p>
+      <Head eyebrow="Revenue Diversification · Before you start" title="Why revenue diversification matters" sub="" />
+      <div style={{ display:"flex", flexWrap:"wrap", alignItems:"stretch", gap:"24px 40px", marginBottom:24 }}>
+        <div style={{ flex:"1 1 340px", display:"flex", flexDirection:"column", justifyContent:"center" }}>
+          <p style={{ margin:0, fontSize:19, lineHeight:1.5, fontWeight:600, color:T.navy, letterSpacing:"-0.01em", textWrap:"pretty" }}>Stabilize income and reduce risk by adding a second or third sturdy leg to the stool.</p>
+        </div>
+        <div style={{ flex:"1 1 340px", display:"flex", flexDirection:"column", justifyContent:"center", paddingLeft:24, borderLeft:`2px solid ${T.div}` }}>
+          <p style={{ fontSize:15, lineHeight:1.65, color:T.fg, margin:0, textWrap:"pretty" }}>Farm revenue diversification strategy turns a farm&apos;s income model into a more resilient and scalable business that can absorb shocks and grow over time without sacrificing its long-term vision.</p>
+        </div>
       </div>
       <div style={{ display:"flex", flexWrap:"wrap", gap:16 }}>
         <div style={{ ...cardStyle(), flex:"1 1 260px" }}>
