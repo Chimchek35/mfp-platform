@@ -1808,12 +1808,12 @@ function UploadInstead({ setFA, tab }) {
 }
 
 const RATIO_PAGES = [
+  { key:"scorecard", label:"Ratio scorecard", title:"Ratio scorecard", sub:"Your ratios, calculated from the figures confirmed in the sections below. Open any section to upload or update its information." },
   { key:"balance", label:"Balance sheet snapshot", title:"Balance sheet snapshot", sub:"Confirm the beginning and end-of-year balance sheet figures read from your records, then save them." },
   { key:"inputs", label:"Financial inputs & accrual", title:"Financial inputs & accrual", sub:"Confirm income, expenses and the accrual adjustments that turn cash figures into true farm income." },
   { key:"asset", label:"Asset utilization", title:"Asset utilization", sub:"Confirm how hard your land, machinery and livestock work, measured separately because they must not be averaged together." },
-  { key:"scorecard", label:"Ratio scorecard", title:"Ratio scorecard", sub:"Your ratios, calculated from the figures you confirmed on the earlier pages." },
 ];
-function ratioPageIndex(fa) { return Math.max(0, RATIO_PAGES.findIndex(p => p.key === (fa.ratioPage || "balance"))); }
+function ratioPageIndex(fa) { return Math.max(0, RATIO_PAGES.findIndex(p => p.key === (fa.ratioPage || "scorecard"))); }
 function FA3({ fa, setFA }) {
   const s3 = fa.s3vals;
   const src = fa.s3src || {};
@@ -1822,9 +1822,9 @@ function FA3({ fa, setFA }) {
   const R = faRatiosOf(fa);
   const { hasData, hasAccrualData, nfi, nfifo, oer, dscr, assetTurnover, sgr, ratios: RATIOS, peerClass, assetUtilization: AU } = R;
   const [showAccrual, setShowAccrual] = useState(hasAccrualData || fa.returnTo?.tab === "inputs");
-  const ratioTab = fa.ratioPage || "balance";
+  const ratioTab = fa.ratioPage || "scorecard";
   const setRatioTab = key => setFA(s => ({ ...s, ratioPage:key }));
-  useEffect(() => { if (fa.returnTo) setFA(s => ({ ...s, ratioPage:s.returnTo?.tab || s.ratioPage || "balance", returnTo:null })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (fa.returnTo) setFA(s => ({ ...s, ratioPage:s.returnTo?.tab || s.ratioPage || "scorecard", returnTo:null })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Statements uploaded in the Records stage are read once and staged for review.
   useEffect(() => {
     if (fa.bsPending) return;
@@ -1885,7 +1885,7 @@ function FA3({ fa, setFA }) {
   ];
   return (
     <div>
-      <Head eyebrow={`Financial Analysis · Stage 5 · Page ${RATIO_PAGES.findIndex(p=>p.key===ratioTab)+1} of ${RATIO_PAGES.length}`} title={RATIO_PAGES.find(p=>p.key===ratioTab)?.title || "Ratio deep dive"} sub={RATIO_PAGES.find(p=>p.key===ratioTab)?.sub} showFinancialVisual={false} /><div style={{ display:"flex", gap:8, flexWrap:"wrap", borderBottom:`1px solid ${T.border}`, marginBottom:20 }}>{RATIO_PAGES.map((pg,i)=><button key={pg.key} type="button" onClick={()=>setRatioTab(pg.key)} style={{ ...btnStyle(ratioTab===pg.key?"primary":"outline"), borderRadius:8, marginBottom:8 }}>{i+1}. {pg.label}</button>)}</div>
+      <Head eyebrow={`Financial Analysis · Stage 5 · Page ${RATIO_PAGES.findIndex(p=>p.key===ratioTab)+1} of ${RATIO_PAGES.length}`} title={RATIO_PAGES.find(p=>p.key===ratioTab)?.title || "Ratio deep dive"} sub={RATIO_PAGES.find(p=>p.key===ratioTab)?.sub} showFinancialVisual={false} /><div style={{ borderBottom:`1px solid ${T.border}`, marginBottom:20, paddingBottom:12 }}><button type="button" onClick={()=>setRatioTab("scorecard")} style={{ ...btnStyle(ratioTab==="scorecard"?"primary":"outline"), borderRadius:8 }}>1. Ratio scorecard</button><div style={{ marginTop:12, marginLeft:18, paddingLeft:14, borderLeft:`2px solid ${T.border}` }}><div style={{ fontSize:11, fontWeight:700, color:T.fgS, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:8 }}>Upload or update the information behind your ratios</div><div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>{RATIO_PAGES.filter(pg=>pg.key!=="scorecard").map((pg,i)=><button key={pg.key} type="button" onClick={()=>setRatioTab(pg.key)} style={{ ...btnStyle(ratioTab===pg.key?"primary":"outline"), borderRadius:8 }}>{"1."+(i+1)} {pg.label}</button>)}</div></div></div>
       <SheetReview fa={fa} setFA={setFA} />
       <RatioRecordsImport fa={fa} setFA={setFA} hidePicker={ratioTab==="inputs" && showAccrual} />
           <div style={{ display:ratioTab==="inputs"?"block":"none" }}>{/* financial inputs and accrual adjustments */}<div style={cardStyle()}>
