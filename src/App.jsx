@@ -728,7 +728,7 @@ function FA0({ fa, setFA }) {
   const set = (key, value) => setFA(s => ({ ...s, accounting:{ ...(s.accounting||{}), [key]:value } }));
   const setQ = value => setFA(s => ({ ...s, accountingQuestion: Math.max(0, Math.min(5, value)) }));
   const Option = ({ group, value, children }) => <button type="button" onClick={() => set(group, value)} style={{ display:"block", width:"100%", padding:"13px 15px", marginBottom:8, textAlign:"left", borderRadius:8, border:p[group]===value?`2px solid ${T.blue}`:`1px solid ${T.border}`, background:p[group]===value?T.blueL:"#fff", color:p[group]===value?T.blue:T.navy, cursor:"pointer", fontSize:14, fontWeight:600 }}>{children}</button>;
-  const recordsUi = { T, cardStyle, cardLblStyle, btnStyle, inputStyle, Flag, Head };
+  const recordsUi = { T, cardStyle, cardLblStyle, btnStyle, inputStyle, Flag, Head, uploadDocument: uploadFaDocument };
   if (recordsGateActive(fa)) return <RecordsCheck fa={fa} setFA={setFA} ui={recordsUi} />;
   return <div>
     {recordsPromptActive(fa) && <RecordsPrompt fa={fa} setFA={setFA} ui={recordsUi} />}
@@ -6666,7 +6666,7 @@ function VIS1({ vis, setVis, profile, setProfile, goProfile }) {
   );
 }
 
-// ── Vision 3 — What it has cost you ────────���─────────────────────────────────
+// ── Vision 3 — What it has cost you ────────���─���───────────────────────────────
 function VIS3({ vis, setVis }) {
   const values = (vis.items||[]).filter(i => i.kind === "value" && i.text);
   const setTest = (id, val) => setVis({ items: (vis.items||[]).map(i => i.id===id ? { ...i, tests:{ ...(i.tests||{}), cost:val } } : i) });
