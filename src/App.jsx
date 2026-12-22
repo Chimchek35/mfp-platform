@@ -265,7 +265,7 @@ const BOOK_PREPARER = [
   ["accountant", "Our accountant does the whole thing"], ["service", "A farm business management service"],
 ];
 const BOOK_SYSTEM = [
-  ["paper", "Paper, a shoebox, or the checkbook register"], ["sheet", "A spreadsheet I maintain"],
+  ["paper", "Paper or the checkbook register"], ["sheet", "A spreadsheet I maintain"],
   ["generic", "QuickBooks, Quicken, or similar"], ["farm", "Farm-specific software"], ["service", "Handled entirely by an outside service"],
 ];
 const TAX_DISTORTIONS = [
@@ -6666,7 +6666,7 @@ function VIS1({ vis, setVis, profile, setProfile, goProfile }) {
   );
 }
 
-// ── Vision 3 — What it has cost you ──────────────────────────────────────────
+// ── Vision 3 — What it has cost you ────────���─────────────────────────────────
 function VIS3({ vis, setVis }) {
   const values = (vis.items||[]).filter(i => i.kind === "value" && i.text);
   const setTest = (id, val) => setVis({ items: (vis.items||[]).map(i => i.id===id ? { ...i, tests:{ ...(i.tests||{}), cost:val } } : i) });
