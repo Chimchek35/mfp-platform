@@ -369,7 +369,7 @@ const applyImportToBudget = (s, summary, keys, fileName) => {
 const absorbCsvIntoFA = (s, tx) => {
   const balance = tx.error ? null : parseBalanceSheet(tx);
   if (balance) {
-    const applied = applyToS3(s, balanceSheetToS3(balance, "end"), `balance:${tx.name}`);
+    const applied = { state:{ ...s, bsPending:pendingSheetOf(balance, tx.name), bsDismissed:(s.bsDismissed || []).filter(n => n !== tx.name) }, filled:[] };
     return { state:applied.state, summary:{ layout:"balance", amountCol:balance.columns[0], headers:tx.headers, inflow:0, outflow:0, lines:[] }, filled:applied.filled, balance };
   }
   let next = { ...s, transactions:tx };
@@ -572,6 +572,64 @@ const applyToS3 = (s, patch, source) => {
     next[k] = v; src[k] = source; filled.push(k);
   });
   return { state:{ ...s, s3vals:next, s3src:src }, filled };
+};
+
+// ── Stored balance sheets ─────────────────────────────────────────────────────
+// Every confirmed balance sheet is kept against the operation as one snapshot per statement
+// date, so the snapshot tab, the financial inputs and the accrual adjustments can all offer
+// it as a source instead of asking for the same numbers again.
+const STMT_DATE_RE = /\b(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\/\d{1,2}\/\d{2,4}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2},?\s+\d{4}|\d{1,2}[-\s](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[-\s]\d{2,4})\b/i;
+const findStatementDate = text => {
+  const m = String(text || "").match(STMT_DATE_RE); if (!m) return "";
+  const d = new Date(m[1]); return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
+};
+const pendingSheetOf = (bs, name) => ({
+  kind:"balance", name, bs, role:"end",
+  dates: bs.twoColumn
+    ? { begin: findStatementDate(bs.columns?.[0]) || findStatementDate(name), end: findStatementDate(bs.columns?.[1]) || findStatementDate(name) }
+    : { single: findStatementDate(bs.columns?.[0]) || findStatementDate(name) },
+});
+const pendingReady = p => p && (p.kind === "budget" || (p.bs.twoColumn ? p.dates.begin && p.dates.end : p.dates.single));
+const sheetLabel = e => `${e.doc} · ${e.date || "date not set"}`;
+const sortedSheets = store => [...(store || [])].map((x, i) => ({ x, i })).sort((a, b) => (a.x.date || "").localeCompare(b.x.date || "") || a.i - b.i).map(o => o.x);
+const defaultSheetPick = store => { const sorted = sortedSheets(store); return sorted.length >= 2 ? { begin:sorted[0].id, end:sorted[sorted.length - 1].id, auto:true } : null; };
+const applySheetPick = s => {
+  const store = s.bsStore || [], pick = s.bsPick || {};
+  const b = store.find(x => x.id === pick.begin), e = store.find(x => x.id === pick.end);
+  const patch = { ...(b ? balanceSheetToS3({ twoColumn:false, single:b.sn }, "begin") : {}), ...(e ? balanceSheetToS3({ twoColumn:false, single:e.sn }, "end") : {}) };
+  if (!Object.keys(patch).length) return s;
+  return applyToS3(s, patch, `balance:${[b, e].filter(Boolean).map(x => x.doc).join(" + ")}`).state;
+};
+// Commits a reviewed extraction. With two or more stored statements the earliest becomes the
+// beginning and the latest the ending; with fewer, the new statement fills the side the
+// farmer chose.
+const commitPending = s => {
+  const p = s.bsPending; if (!p || !pendingReady(p)) return s;
+  if (p.kind === "budget") return { ...applyToS3(s, p.patch, `budget:${p.name}`).state, s3budgetApplied:p.name, bsPending:null };
+  const snaps = p.bs.twoColumn
+    ? [{ id:`${p.name}|${p.dates.begin}`, doc:p.name, date:p.dates.begin, sn:p.bs.begin, role:"begin" }, { id:`${p.name}|${p.dates.end}`, doc:p.name, date:p.dates.end, sn:p.bs.end, role:"end" }]
+    : [{ id:`${p.name}|${p.dates.single}`, doc:p.name, date:p.dates.single, sn:p.bs.single, role:p.role }];
+  const store = [...(s.bsStore || []).filter(x => x.doc !== p.name), ...snaps.filter(x => x.sn).map(({ role, ...rest }) => rest)];
+  let next = { ...s, bsStore:store, bsPending:null };
+  const auto = defaultSheetPick(store);
+  if (auto) { next.bsPick = auto; return applySheetPick(next); }
+  snaps.forEach(x => { if (x.sn) next = applyToS3(next, balanceSheetToS3({ twoColumn:false, single:x.sn }, x.role), `balance:${p.name}`).state; });
+  next.bsPick = { ...(s.bsPick || {}), ...Object.fromEntries(snaps.filter(x => x.sn).map(x => [x.role, `${p.name}|${x.date}`])), auto:false };
+  return next;
+};
+// Reads a balance sheet CSV and stages it for review; nothing is applied until the farmer
+// confirms. The file is also kept under stored documents.
+const intakeSheetFile = async (file, setFA) => {
+  const text = await file.text().catch(() => null);
+  if (text === null) return { type:"warn", text:`${file.name} could not be read. Try exporting it again as CSV.` };
+  const tx = readFinancialCsv(text, file.name);
+  if (tx.error) return { type:"warn", text:`${file.name}: ${tx.error}` };
+  const bs = parseBalanceSheet(tx);
+  if (!bs) return { type:"warn", text:`${file.name}: could not be read as a balance sheet. It needs line items with asset and liability labels and a value column.` };
+  setFA(s => ({ ...s, bsPending:pendingSheetOf(bs, file.name), bsDismissed:(s.bsDismissed || []).filter(n => n !== file.name) }));
+  const stored = await uploadFaDocument(file);
+  if (stored.doc) setFA(s => ({ ...s, docsScanned:[...(s.docsScanned || []), stored.doc.pathname], documents:[...(s.documents || []).filter(d => d.name !== file.name || !d.pathname), { ...stored.doc, status:"Read into the ratio deep dive" }] }));
+  return { type:"ok", text:`${file.name} was read. Check the details below, then confirm to save it.` };
 };
 const parseFinancialCsv = (text) => {
   const rows = csvToRows(text);
@@ -1223,7 +1281,7 @@ const computeFARatios = (s3, ctx = {}) => {
   const debtToAsset = endAssets > 0 ? (gv("endLiab")/endAssets)*100 : null;
   const equityRatio = debtToAsset === null ? null : 100 - debtToAsset;
 
-  // ── Comparability layer ───────────────────────────────────────────────────
+  // ── Comparability layer ──────────────────���────────────────────────────────
   // A fixed threshold assumes every farm is the same kind of business. Land tenure
   // is the biggest distortion: two identically run operations can show an operating
   // expense ratio of 67% or 98% purely on whether they own or rent the ground.
@@ -1599,40 +1657,32 @@ const uploadFaDocument = async (file) => {
 const describeS3Source = (src) => { if (!src) return null; const [kind, ...rest] = String(src).split(":"); const name = rest.join(":"); return kind === "balance" ? `From balance sheet · ${name}` : kind === "budget" ? `From operating budget · ${name}` : `From ${name}`; };
 // Lets the ratio page take a balance sheet straight from a CSV, reuse a document already
 // stored in Stage 3, and lift the Stage 4 operating budget into the financial inputs.
-function RatioRecordsImport({ fa, setFA }) {
+function RatioRecordsImport({ fa, setFA, hidePicker }) {
   // The outcome of the last read lives in the farm record, not component state, so it is
   // still there after switching tabs, stages or reloading.
   const result = fa.s3import || null;
   const setResult = next => setFA(s => ({ ...s, s3import: next ? { ...next, at: new Date().toISOString() } : null }));
   const [busy, setBusy] = useState(null);
   const [storing, setStoring] = useState(false);
-  const [lastSheet, setLastSheet] = useState(null);
   const docs = (fa.documents || []).filter(d => /\.csv$/i.test(d.name || "") && d.pathname);
   const budgetLines = fa.budget?.annualLines || [];
   const budgetPatch = budgetLines.length ? budgetToS3(budgetLines) : {};
   const budgetName = fa.budget?.annualSource || "Stage 7 budget";
   const budgetApplied = fa.s3budgetApplied === budgetName;
+  const useBudget = () => setFA(x => ({ ...applyToS3(x, budgetToS3(x.budget?.annualLines || []), `budget:${budgetName}`).state, s3budgetApplied:budgetName }));
 
-  useEffect(() => {
-    if (!budgetLines.length || budgetApplied) return;
-    setFA(s => ({ ...applyToS3(s, budgetToS3(s.budget?.annualLines || []), `budget:${budgetName}`).state, s3budgetApplied:budgetName }));
-  }, [budgetLines.length, budgetApplied, budgetName, setFA]);
-
-  const applySheet = (bs, snapshot, label) => {
-    setFA(s => applyToS3(s, balanceSheetToS3(bs, snapshot), `balance:${bs.name}`).state);
-    setLastSheet({ bs, snapshot });
-    const sn = bs.twoColumn ? bs.end : bs.single;
-    const bits = [sn?.totalAssets ? `assets ${fmt$(sn.totalAssets)}` : null, sn?.totalLiab ? `liabilities ${fmt$(sn.totalLiab)}` : null, sn?.currentAssets ? `current assets ${fmt$(sn.currentAssets)}` : null, sn?.currentLiab ? `current liabilities ${fmt$(sn.currentLiab)}` : null].filter(Boolean).join(", ");
-    setResult({ type:"ok", name:label, text:`${label}: read as a balance sheet${bs.twoColumn ? " with beginning and end-of-year columns" : snapshot === "begin" ? " applied as the beginning-of-year snapshot" : " applied as the end-of-year snapshot"} (${bits}). Values in the Balance sheet snapshot tab now carry a "From balance sheet" label; anything you had typed by hand was left alone.` });
+  const stageSheet = (bs, label) => {
+    setFA(x => ({ ...x, bsPending:pendingSheetOf(bs, label), bsDismissed:(x.bsDismissed || []).filter(n => n !== label) }));
+    setResult({ type:"ok", name:label, text:`${label}: read as a balance sheet. Nothing has been applied yet; check the details in the review box and confirm to save it.` });
   };
   const readTx = (tx, label) => {
     if (tx.error) { setResult({ type:"warn", name:label, text:`${label}: ${tx.error}` }); return; }
     const bs = parseBalanceSheet(tx);
-    if (bs) { applySheet(bs, "end", label); return; }
+    if (bs) { stageSheet(bs, label); return; }
     const summary = summarizeTransactions(tx);
     if (summary.layout === "budget") {
-      setFA(s => ({ ...applyToS3(s, budgetToS3(summary.lines), `budget:${tx.name}`).state, s3budgetApplied:tx.name }));
-      setResult({ type:"ok", name:label, text:`${label}: read as an operating budget (income ${fmt$(summary.inflow)}, expenses ${fmt$(summary.outflow)}) and sorted into the Financial inputs tab.` });
+      setFA(x => ({ ...x, bsPending:{ kind:"budget", name:tx.name, patch:budgetToS3(summary.lines), inflow:summary.inflow, outflow:summary.outflow } }));
+      setResult({ type:"ok", name:label, text:`${label}: read as an operating budget (income ${fmt$(summary.inflow)}, expenses ${fmt$(summary.outflow)}). Confirm in the review box to sort it into the Financial inputs tab.` });
       return;
     }
     setResult({ type:"warn", name:label, text:`${label}: could not be read as a balance sheet. It needs line items with asset and liability labels and a value column; columns found were ${tx.headers.length ? tx.headers.map(h => `“${h}”`).join(", ") : "empty"}.` });
@@ -1675,9 +1725,8 @@ function RatioRecordsImport({ fa, setFA }) {
           <span style={{ fontSize:11, color:T.fgS, marginBottom:6, display:"block", fontStyle:"italic" }}>CSV from your lender or spreadsheet. One value column is applied as the end-of-year snapshot; two columns fill beginning and end of year.</span>
           <input type="file" accept=".csv,text/csv,text/plain" onChange={onUpload} disabled={storing} aria-describedby="ratio-upload-status" style={{ width:"100%", padding:10, border:`1px dashed ${T.blue}`, borderRadius:8, background:T.blueL }} />
           <div id="ratio-upload-status" style={{ marginTop:6, fontSize:12, color:storing ? T.fgS : result?.name ? T.dgreen : T.fgS, fontWeight:result?.name ? 600 : 400 }}>
-            {storing ? "Reading and storing…" : result?.name ? <>{result.type === "ok" ? "Read" : "Could not read"} <span style={{ fontWeight:700 }}>{result.name}</span>{result.at ? ` · ${new Date(result.at).toLocaleDateString()}` : ""}</> : "Figures are applied the moment the file is read; the file is also kept under stored documents."}
+            {storing ? "Reading and storing…" : result?.name ? <>{result.type === "ok" ? "Read" : "Could not read"} <span style={{ fontWeight:700 }}>{result.name}</span>{result.at ? ` · ${new Date(result.at).toLocaleDateString()}` : ""}</> : "You review what was read before anything is applied; the file is also kept under stored documents."}
           </div>
-          {lastSheet && !lastSheet.bs.twoColumn && <button type="button" onClick={() => applySheet(lastSheet.bs, lastSheet.snapshot === "begin" ? "end" : "begin", lastSheet.bs.name)} style={{ ...btnStyle("outline"), fontSize:11.5, padding:"6px 12px", marginTop:8 }}>{lastSheet.snapshot === "begin" ? "Apply as end-of-year instead" : "Apply as beginning-of-year instead"}</button>}
         </div>
         <div>
           <label style={labelStyle}>Use a stored document</label>
@@ -1687,11 +1736,75 @@ function RatioRecordsImport({ fa, setFA }) {
         </div>
       </div>
       <div style={{ marginTop:14, background:T.bgAlt, borderRadius:8, padding:"10px 12px", fontSize:12.5, color:T.fgM, lineHeight:1.5 }}>
-        {budgetLines.length ? <><strong style={{ color:T.navy }}>Operating budget ({budgetName}).</strong> {budgetSummary}. Sorted into the Financial inputs tab; principal, family living and income taxes are kept out of operating expenses.</> : <><strong style={{ color:T.navy }}>Operating budget.</strong> Import a budget in Stage 5 (or Stage 4) and its income and expense lines will fill the Financial inputs tab here.</>}
+        {budgetLines.length ? <><strong style={{ color:T.navy }}>Operating budget ({budgetName}).</strong> {budgetSummary}. Principal, family living and income taxes are kept out of operating expenses. <button type="button" onClick={useBudget} style={{ ...btnStyle("outline"), fontSize:11.5, padding:"5px 12px", marginLeft:6 }}>{budgetApplied ? "Apply again" : "Use these in Financial inputs"}</button></> : <><strong style={{ color:T.navy }}>Operating budget.</strong> Import a budget in Stage 5 (or Stage 4) and its income and expense lines will fill the Financial inputs tab here.</>}
       </div>
+      {!hidePicker && <div style={{ marginTop:14 }}><StoredSheetPicker fa={fa} setFA={setFA} /></div>}
       {result && <div style={{ marginTop:12 }}><Flag type={result.type === "ok" ? "info" : "warn"}>{result.text}{result.storage && <div style={{ marginTop:6 }}>{result.storage}</div>}</Flag></div>}
     </div>
   );
+}
+
+const SHEET_FIELDS = [["totalAssets", "Total assets"], ["totalLiab", "Total liabilities"], ["currentAssets", "Current assets"], ["currentLiab", "Current liabilities"]];
+// Shows a new extraction with its claimed source before anything is committed.
+function SheetReview({ fa, setFA }) {
+  const p = fa.bsPending; if (!p) return null;
+  const setP = patch => setFA(s => ({ ...s, bsPending:{ ...s.bsPending, ...patch } }));
+  const setDate = (k, val) => setP({ dates:{ ...p.dates, [k]:val } });
+  const discard = () => setFA(s => ({ ...s, bsPending:null, bsDismissed:[...new Set([...(s.bsDismissed || []), s.bsPending?.name])] }));
+  const ready = pendingReady(p);
+  const snapRows = (sn, key) => sn ? <div key={key} style={{ fontSize:12, color:T.fgM, lineHeight:1.6 }}>{SHEET_FIELDS.map(([k, label]) => sn[k] ? `${label} ${fmt$(sn[k])}` : null).filter(Boolean).join(" · ") || "No totals found"}{Object.keys(sn.items || {}).length ? ` · ${Object.keys(sn.items).length} accrual line items` : ""}</div> : null;
+  const dateField = (k, label) => <label key={k} style={{ display:"block", minWidth:190 }}><span style={{ ...labelStyle, display:"block" }}>{label}</span><input type="date" value={p.dates[k] || ""} onChange={e => setDate(k, e.target.value)} style={inputStyle()} /></label>;
+  return (
+    <div role="region" aria-label="Review before saving" style={cardStyle({ borderTop:`4px solid ${T.amber || T.blue}`, marginBottom:16 })}>
+      <div style={cardLblStyle()}>Review before saving</div>
+      <div style={{ fontSize:13, color:T.navy, fontWeight:600, marginBottom:4 }}>Source claimed: {p.name}{p.kind === "balance" && p.bs.columns?.length ? ` · columns ${p.bs.columns.map(c => `“${c}”`).join(", ")}` : ""}</div>
+      {p.kind === "budget" ? <div style={{ fontSize:12, color:T.fgM, lineHeight:1.6, marginBottom:12 }}>Read as an operating budget: income {fmt$(p.inflow)}, expenses {fmt$(p.outflow)}. Sorted into: {Object.entries(p.patch).map(([k, v]) => `${S3_LABELS[k] || k} ${fmt$(Number(v))}`).join(" · ")}.</div>
+        : <>
+          <div style={{ marginBottom:12 }}>
+            {p.bs.twoColumn ? <><div style={{ fontSize:12, fontWeight:700, color:T.navy }}>Beginning column</div>{snapRows(p.bs.begin, "b")}<div style={{ fontSize:12, fontWeight:700, color:T.navy, marginTop:6 }}>Ending column</div>{snapRows(p.bs.end, "e")}</> : snapRows(p.bs.single, "s")}
+          </div>
+          <div style={{ display:"flex", gap:16, flexWrap:"wrap", marginBottom:12 }}>
+            {p.bs.twoColumn ? <>{dateField("begin", "Beginning statement date")}{dateField("end", "Ending statement date")}</> : <>{dateField("single", "Statement date")}<div><span style={{ ...labelStyle, display:"block" }}>Use it as</span><div style={{ display:"flex", gap:8 }}>{[["begin", "Beginning of year"], ["end", "End of year"]].map(([val, label]) => <button key={val} type="button" onClick={() => setP({ role:val })} aria-pressed={p.role === val} style={{ ...btnStyle(p.role === val ? "primary" : "outline"), fontSize:12, padding:"8px 14px" }}>{label}</button>)}</div></div></>}
+          </div>
+          {!ready && <div style={{ fontSize:12, color:T.fgS, marginBottom:10 }}>Enter the date shown on the statement. It is how we tell which statement is the beginning and which is the end.</div>}
+        </>}
+      <div style={{ display:"flex", gap:10 }}>
+        <button type="button" onClick={discard} style={btnStyle("outline")}>Discard</button>
+        <button type="button" disabled={!ready} onClick={() => setFA(commitPending)} style={{ ...btnStyle("primary"), opacity:ready ? 1 : 0.5 }}>Confirm and save</button>
+      </div>
+    </div>
+  );
+}
+// Choose which stored balance sheet fills the beginning and which fills the ending values.
+// Choosing populates the fields; they stay editable afterwards.
+function StoredSheetPicker({ fa, setFA, withUpload }) {
+  const store = fa.bsStore || [], pick = fa.bsPick || {};
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const choose = (k, id) => setFA(s => applySheetPick({ ...s, bsPick:{ ...(s.bsPick || {}), [k]:id, auto:false } }));
+  const onFile = async e => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; setBusy(true); setMsg(await intakeSheetFile(file, setFA)); setBusy(false); };
+  const select = (k, label) => <label style={{ display:"block", flex:"1 1 220px" }}><span style={{ ...labelStyle, display:"block" }}>{label}</span><select value={pick[k] || ""} onChange={e => e.target.value && choose(k, e.target.value)} style={{ ...inputStyle(), width:"100%" }}><option value="">Choose a stored statement…</option>{sortedSheets(store).map(x => <option key={x.id} value={x.id}>{sheetLabel(x)}</option>)}</select></label>;
+  return (
+    <div>
+      <div style={{ fontSize:12.5, fontWeight:700, color:T.navy, marginBottom:4 }}>Stored balance sheets</div>
+      {store.length === 0 ? <div style={{ fontSize:12.5, color:T.fgM, lineHeight:1.5 }}>None stored yet. Balance sheets you upload are kept here so the snapshot, financial inputs and accrual lines can all draw on them.</div>
+        : <>
+          <div style={{ fontSize:12, color:T.fgM, lineHeight:1.5, marginBottom:10 }}>{store.length >= 2 ? (pick.auto ? "The earliest statement was chosen as the beginning and the latest as the ending. Change either one below." : "Choose which statement fills each side. Fields stay editable.") : "Only one statement is stored. Choose where it belongs, or add the other one."}</div>
+          <div style={{ display:"flex", gap:14, flexWrap:"wrap" }}>{select("begin", "Beginning balances from")}{select("end", "Ending balances from")}</div>
+        </>}
+      {withUpload && store.length < 2 && <div style={{ marginTop:12, padding:12, border:`1px dashed ${T.blue}`, borderRadius:8, background:T.blueL }}>
+        <label style={{ ...labelStyle, display:"block" }}>Add the missing balance sheet</label>
+        <span style={{ fontSize:11, color:T.fgS, display:"block", marginBottom:6, fontStyle:"italic" }}>Accrual adjustments compare a beginning and an ending balance sheet. Upload the other one here as a CSV; it joins the stored set and you can then select it.</span>
+        <input type="file" accept=".csv,text/csv,text/plain" onChange={onFile} disabled={busy} />
+        {msg && <div style={{ marginTop:8 }}><Flag type={msg.type === "ok" ? "info" : "warn"}>{msg.text}</Flag></div>}
+      </div>}
+    </div>
+  );
+}
+// Manual entry is never a dead end: this sends the farmer to the Records stage and the
+// "Back" banner there returns to the same tab.
+function UploadInstead({ setFA, tab }) {
+  return <div style={{ marginBottom:14, display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}><button type="button" onClick={() => setFA(s => ({ ...s, stage:4, returnTo:{ stage:5, tab } }))} style={{ ...btnStyle("outline"), fontSize:12, padding:"7px 14px" }}>Upload documents instead</button><span style={{ fontSize:12, color:T.fgS }}>Skip typing: upload your statements and these fields fill in for you to review.</span></div>;
 }
 
 function FA3({ fa, setFA }) {
@@ -1701,8 +1814,30 @@ function FA3({ fa, setFA }) {
   const fieldNote = id => { const from = describeS3Source(src[id]); if (from) return <span style={{ fontSize:10.5, color:T.dgreen, display:"block", marginTop:4, fontWeight:600 }}>{from}</span>; if (v(id) && v(id) === GENERIC_FARM_FINANCIALS[id]) return <span style={{ fontSize:10.5, color:T.fgS, display:"block", marginTop:4, fontStyle:"italic" }}>Example value — replace with your own or import a record above</span>; return null; };
   const R = faRatiosOf(fa);
   const { hasData, hasAccrualData, nfi, nfifo, oer, dscr, assetTurnover, sgr, ratios: RATIOS, peerClass, assetUtilization: AU } = R;
-  const [showAccrual, setShowAccrual] = useState(hasAccrualData);
-  const [ratioTab, setRatioTab] = useState("balance");
+  const [showAccrual, setShowAccrual] = useState(hasAccrualData || fa.returnTo?.tab === "inputs");
+  const [ratioTab, setRatioTab] = useState(fa.returnTo?.tab || "balance");
+  useEffect(() => { if (fa.returnTo) setFA(s => ({ ...s, returnTo:null })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Statements uploaded in the Records stage are read once and staged for review.
+  useEffect(() => {
+    if (fa.bsPending) return;
+    const next = (fa.documents || []).find(d => /\.csv$/i.test(d.name || "") && d.pathname && !(fa.docsScanned || []).includes(d.pathname));
+    if (!next) return;
+    let live = true;
+    (async () => {
+      let bs = null;
+      try {
+        const r = await fetch(`${apiUrl("/api/document-content")}?pathname=${encodeURIComponent(next.pathname)}`, { credentials:"include", headers:{ "X-MFP-Record": recordId() } });
+        const payload = await r.json().catch(() => null);
+        if (r.ok && typeof payload?.text === "string") { const tx = readFinancialCsv(payload.text, next.name); if (!tx.error) bs = parseBalanceSheet(tx); }
+      } catch (e) { bs = null; }
+      if (!live) return;
+      setFA(s => {
+        const skip = !bs || s.bsPending || (s.bsStore || []).some(x => x.doc === next.name) || (s.bsDismissed || []).includes(next.name);
+        return { ...s, docsScanned:[...(s.docsScanned || []), next.pathname], bsPending: skip ? s.bsPending : pendingSheetOf(bs, next.name) };
+      });
+    })();
+    return () => { live = false; };
+  }, [fa.documents, fa.docsScanned, fa.bsPending, setFA]);
   const entList = ((fa.ent||{}).list)||[];
   const entKinds = [...new Set(entList.map(e => (FINANCIAL_ENT_KINDS.find(k => k[0] === e.kind) || [])[1]).filter(Boolean))];
   const peerClassKnown = peerClass.known;
@@ -1743,9 +1878,11 @@ function FA3({ fa, setFA }) {
   return (
     <div>
       <Head eyebrow="Financial Analysis · Stage 5" title="Ratio deep dive" sub="Enter your financial data — from your MFP Financial Data Worksheet, your own records, or your best estimate. Ratios calculate automatically as you type." showFinancialVisual={false} /><div style={{ display:"flex", gap:8, flexWrap:"wrap", borderBottom:`1px solid ${T.border}`, marginBottom:20 }}><button type="button" onClick={()=>setRatioTab("balance")} style={{ ...btnStyle(ratioTab==="balance"?"primary":"outline"), borderRadius:8, marginBottom:8 }}>Balance sheet snapshot</button><button type="button" onClick={()=>setRatioTab("scorecard")} style={{ ...btnStyle(ratioTab==="scorecard"?"primary":"outline"), borderRadius:8, marginBottom:8 }}>Ratio scorecard</button><button type="button" onClick={()=>setRatioTab("inputs")} style={{ ...btnStyle(ratioTab==="inputs"?"primary":"outline"), borderRadius:8, marginBottom:8 }}>Financial inputs & accrual</button></div>
-      <RatioRecordsImport fa={fa} setFA={setFA} />
+      <SheetReview fa={fa} setFA={setFA} />
+      <RatioRecordsImport fa={fa} setFA={setFA} hidePicker={ratioTab==="inputs" && showAccrual} />
           <div style={{ display:ratioTab==="inputs"?"block":"none" }}>{/* financial inputs and accrual adjustments */}<div style={cardStyle()}>
         <div style={cardLblStyle()}>Financial data</div>
+        <UploadInstead setFA={setFA} tab="inputs" />
         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:16 }}>
           {INPUTS.map(f => (
             <div key={f.id}>
@@ -1763,6 +1900,7 @@ function FA3({ fa, setFA }) {
       </div>
       </div><div style={{ ...cardStyle(), display:ratioTab==="balance"?"block":"none" }}>
         <div style={cardLblStyle()}>Balance sheet snapshot</div>
+        <UploadInstead setFA={setFA} tab="balance" />
         <div style={{ fontSize:12, color:T.fgM, marginBottom:14, lineHeight:1.5 }}>Not on Schedule F — these come from a beginning- and end-of-year net worth statement, typically already on file with your lender. They unlock two additional ratios: sustainable growth rate and asset turnover.</div>
         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:16 }}>
           {BS_INPUTS.map(f => (
@@ -1884,6 +2022,8 @@ function FA3({ fa, setFA }) {
         {showAccrual && (
           <>
             <div style={{ fontSize:12, color:T.fgM, marginBottom:14, lineHeight:1.5 }}>Every adjustment here is a <b>change</b> — ending balance minus beginning balance — from two balance sheet snapshots, not from the income statement itself. Leave any line blank if you don't track it; it's treated as no change. Many informal balance sheets lump these into one number — a rough split is far better than skipping this section entirely.</div>
+            <div style={{ marginBottom:14, padding:12, background:T.bgAlt, borderRadius:8 }}><StoredSheetPicker fa={fa} setFA={setFA} withUpload /></div>
+            <UploadInstead setFA={setFA} tab="inputs" />
             <div style={{ display:"grid", gridTemplateColumns:"2fr 1fr 1fr", gap:8, background:T.bgAlt, borderRadius:6, padding:"8px 12px", marginBottom:4 }}>
               {["Line item","Beginning","Ending"].map((hh,i)=>(<div key={i} style={{ fontSize:11, fontWeight:700, color:T.fgS, textTransform:"uppercase", letterSpacing:"0.05em" }}>{hh}</div>))}
             </div>
@@ -8006,7 +8146,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
       if (balance) {
         const sn = balance.twoColumn ? balance.end : balance.single;
         const bits = [sn?.totalAssets ? `assets $${Math.round(sn.totalAssets).toLocaleString()}` : null, sn?.totalLiab ? `liabilities $${Math.round(sn.totalLiab).toLocaleString()}` : null].filter(Boolean).join(", ");
-        return `Read as a balance sheet${balance.twoColumn ? " with beginning and end-of-year columns" : ""} (${bits || "totals not found"}). ${filled.length ? `${filled.length} balance sheet inputs filled in the Ratio deep dive.` : "Ratio deep dive already had hand-entered balance sheet figures, so nothing was overwritten."}`;
+        return `Read as a balance sheet${balance.twoColumn ? " with beginning and end-of-year columns" : ""} (${bits || "totals not found"}). Open the Ratio deep dive to review it and confirm before it is used.`;
       }
       if (!summary.amountCol) return `Stored. No figures recognized: columns found were ${summary.headers.length ? summary.headers.map(h => `“${h}”`).join(", ") : "empty"}.`;
       const kind = summary.layout === "budget" ? "budget" : "transaction export";
@@ -8041,7 +8181,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
       if (input) input.value = "";
     };
     const remove = id => setFA(s => ({ ...s, documents:(s.documents||[]).filter(doc=>doc.id!==id) }));
-    return <div><Head eyebrow="Financial Analysis · Stage 4" title="Upload your documents" sub="Bring the records you trust; we will keep source and assumption visible." /><div style={cardStyle({ borderTop:`4px solid ${T.blue}` })}><div style={cardLblStyle()}>Choose files to review</div><p style={{ color:T.fgM, fontSize:13.5, lineHeight:1.6, marginTop:0 }}>Upload statements, enterprise reports, tax summaries, budgets, or CSV exports. PDF, CSV, XLS, XLSX, and common image files up to {MAX_DOC_MB} MB each are supported.</p><input type="file" multiple accept=".pdf,.csv,.xls,.xlsx,.png,.jpg,.jpeg" onChange={e=>addDocs(e.target.files, e.target)} disabled={uploading} style={{ width:"100%", padding:16, border:`1px dashed ${T.blue}`, borderRadius:8, background:T.blueL }} /><div style={{ marginTop:10, color:T.fgS, fontSize:12 }}>{uploading?"Storing documents securely…":"Documents are stored privately and remain associated with this analysis."}</div>{uploadErrors.length>0 && <div style={{ marginTop:12 }}><Flag type="warn"><strong>Not stored.</strong>{uploadErrors.map((m,i)=><div key={i} style={{ marginTop:4 }}>{m}</div>)}</Flag></div>}</div>{docs.length===0?<div style={cardStyle({ background:T.bgAlt })}><div style={{ color:T.fgM, fontSize:13.5 }}>No documents uploaded yet. You can continue with estimates, or add the records you trust most.</div></div>:<div style={cardStyle()}><div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10 }}><div style={cardLblStyle()}>Documents in this analysis</div><span style={{ fontSize:12, color:T.fgS }}>{docs.length} file{docs.length===1?"":"s"}</span></div>{docs.map(doc=><div key={doc.id} style={{ display:"flex", justifyContent:"space-between", gap:12, alignItems:"center", padding:"11px 0", borderBottom:`1px solid ${T.div}` }}><div><strong style={{ color:T.navy, fontSize:13 }}>{doc.name}</strong><div style={{ color:T.fgS, fontSize:12, marginTop:3 }}>{doc.type} · {Math.max(1,Math.round(doc.size/1024))} KB · {doc.status}</div></div><button type="button" onClick={()=>remove(doc.id)} style={btnStyle("ghost")}>Remove</button></div>)}</div>}<div style={cardStyle({ background:T.blueL, borderColor:"#c8d9e8" })}><strong>Review before using</strong><p style={{ margin:"5px 0 0", color:T.fgM, fontSize:13, lineHeight:1.5 }}>A document can be accurate and still use a different period, allocation method, or accounting basis. The next steps keep source and assumption visible.</p></div></div>;
+    return <div><Head eyebrow="Financial Analysis · Stage 4" title="Upload your documents" sub="Bring the records you trust; we will keep source and assumption visible." />{fa.returnTo && <div style={{ ...cardStyle({ borderTop:`4px solid ${T.blue}` }), display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, flexWrap:"wrap" }}><span style={{ fontSize:13, color:T.fgM }}>Upload your statements here, then go back to the Ratio deep dive where you left off. They will be read there for you to review.</span><button type="button" onClick={()=>setFA(s=>({ ...s, stage:s.returnTo.stage }))} style={btnStyle("primary")}>Back to the Ratio deep dive →</button></div>}<div style={cardStyle({ borderTop:`4px solid ${T.blue}` })}><div style={cardLblStyle()}>Choose files to review</div><p style={{ color:T.fgM, fontSize:13.5, lineHeight:1.6, marginTop:0 }}>Upload statements, enterprise reports, tax summaries, budgets, or CSV exports. PDF, CSV, XLS, XLSX, and common image files up to {MAX_DOC_MB} MB each are supported.</p><input type="file" multiple accept=".pdf,.csv,.xls,.xlsx,.png,.jpg,.jpeg" onChange={e=>addDocs(e.target.files, e.target)} disabled={uploading} style={{ width:"100%", padding:16, border:`1px dashed ${T.blue}`, borderRadius:8, background:T.blueL }} /><div style={{ marginTop:10, color:T.fgS, fontSize:12 }}>{uploading?"Storing documents securely…":"Documents are stored privately and remain associated with this analysis."}</div>{uploadErrors.length>0 && <div style={{ marginTop:12 }}><Flag type="warn"><strong>Not stored.</strong>{uploadErrors.map((m,i)=><div key={i} style={{ marginTop:4 }}>{m}</div>)}</Flag></div>}</div>{docs.length===0?<div style={cardStyle({ background:T.bgAlt })}><div style={{ color:T.fgM, fontSize:13.5 }}>No documents uploaded yet. You can continue with estimates, or add the records you trust most.</div></div>:<div style={cardStyle()}><div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10 }}><div style={cardLblStyle()}>Documents in this analysis</div><span style={{ fontSize:12, color:T.fgS }}>{docs.length} file{docs.length===1?"":"s"}</span></div>{docs.map(doc=><div key={doc.id} style={{ display:"flex", justifyContent:"space-between", gap:12, alignItems:"center", padding:"11px 0", borderBottom:`1px solid ${T.div}` }}><div><strong style={{ color:T.navy, fontSize:13 }}>{doc.name}</strong><div style={{ color:T.fgS, fontSize:12, marginTop:3 }}>{doc.type} · {Math.max(1,Math.round(doc.size/1024))} KB · {doc.status}</div></div><button type="button" onClick={()=>remove(doc.id)} style={btnStyle("ghost")}>Remove</button></div>)}</div>}<div style={cardStyle({ background:T.blueL, borderColor:"#c8d9e8" })}><strong>Review before using</strong><p style={{ margin:"5px 0 0", color:T.fgM, fontSize:13, lineHeight:1.5 }}>A document can be accurate and still use a different period, allocation method, or accounting basis. The next steps keep source and assumption visible.</p></div></div>;
   }
   function FABudget({ fa, setFA }) {
     const [budgetTab, setBudgetTab] = useState("annual");
