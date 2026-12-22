@@ -20,11 +20,16 @@ const RECORD_ID = /^[a-z0-9-]{8,64}$/i;
 async function readBody(req) {
   if (Buffer.isBuffer(req.body)) return req.body;
   if (typeof req.body === "string") return Buffer.from(req.body, "utf8");
-  if (req.readableEnded || req.complete) return Buffer.alloc(0);
+  // req.complete only means the request arrived in full, not that the stream was read,
+  // so it cannot be used to decide the body is empty. Always drain an unread stream.
+  if (req.readableEnded) return Buffer.alloc(0);
   const chunks = [];
   for await (const chunk of req) chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
   return Buffer.concat(chunks);
 }
+
+// Leave the body unparsed so spreadsheets and PDFs reach readBody as the raw stream.
+export const config = { api: { bodyParser: false } };
 
 const MIME_BY_EXT = { pdf:"application/pdf", csv:"text/csv", xls:"application/vnd.ms-excel", xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", png:"image/png", jpg:"image/jpeg", jpeg:"image/jpeg" };
 
