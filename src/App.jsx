@@ -257,7 +257,7 @@ const Head = ({ eyebrow, title, sub, showFinancialVisual = true }) => {
 // ─────────────────────────────────────────────────────────────────────────────
 const FA_STAGES = [
   { n:1, label:"Before you start" }, { n:2, label:"Your accounting profile" }, { n:3, label:"Enterprise registry & shared costs" },
-  { n:4, label:"Documents needed" }, { n:5, label:"Ratio deep dive" }, { n:6, label:"Peer benchmarking" }, { n:7, label:"Budgeting & working capital" },
+  { n:4, label:"Documents needed" }, { n:5, label:"Confirm your figures" }, { n:6, label:"Peer benchmarking" }, { n:7, label:"Budgeting & working capital" },
   ];
 
 const BOOK_PREPARER = [
@@ -1807,6 +1807,13 @@ function UploadInstead({ setFA, tab }) {
   return <div style={{ marginBottom:14, display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}><button type="button" onClick={() => setFA(s => openRecords(s, null))} style={{ ...btnStyle("outline"), fontSize:12, padding:"7px 14px" }}>Upload in Records instead</button><span style={{ fontSize:12, color:T.fgS }}>Skip typing: upload your statements in the Records section and these fields fill in for you to review.</span></div>;
 }
 
+const RATIO_PAGES = [
+  { key:"balance", label:"Balance sheet snapshot", title:"Balance sheet snapshot", sub:"Confirm the beginning and end-of-year balance sheet figures read from your records, then save them." },
+  { key:"inputs", label:"Financial inputs & accrual", title:"Financial inputs & accrual", sub:"Confirm income, expenses and the accrual adjustments that turn cash figures into true farm income." },
+  { key:"asset", label:"Asset utilization", title:"Asset utilization", sub:"Confirm how hard your land, machinery and livestock work, measured separately because they must not be averaged together." },
+  { key:"scorecard", label:"Ratio scorecard", title:"Ratio scorecard", sub:"Your ratios, calculated from the figures you confirmed on the earlier pages." },
+];
+function ratioPageIndex(fa) { return Math.max(0, RATIO_PAGES.findIndex(p => p.key === (fa.ratioPage || "balance"))); }
 function FA3({ fa, setFA }) {
   const s3 = fa.s3vals;
   const src = fa.s3src || {};
@@ -1815,8 +1822,9 @@ function FA3({ fa, setFA }) {
   const R = faRatiosOf(fa);
   const { hasData, hasAccrualData, nfi, nfifo, oer, dscr, assetTurnover, sgr, ratios: RATIOS, peerClass, assetUtilization: AU } = R;
   const [showAccrual, setShowAccrual] = useState(hasAccrualData || fa.returnTo?.tab === "inputs");
-  const [ratioTab, setRatioTab] = useState(fa.returnTo?.tab || "balance");
-  useEffect(() => { if (fa.returnTo) setFA(s => ({ ...s, returnTo:null })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const ratioTab = fa.ratioPage || "balance";
+  const setRatioTab = key => setFA(s => ({ ...s, ratioPage:key }));
+  useEffect(() => { if (fa.returnTo) setFA(s => ({ ...s, ratioPage:s.returnTo?.tab || s.ratioPage || "balance", returnTo:null })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Statements uploaded in the Records stage are read once and staged for review.
   useEffect(() => {
     if (fa.bsPending) return;
@@ -1877,7 +1885,7 @@ function FA3({ fa, setFA }) {
   ];
   return (
     <div>
-      <Head eyebrow="Financial Analysis · Stage 5" title="Ratio deep dive" sub="Enter your financial data — from your MFP Financial Data Worksheet, your own records, or your best estimate. Ratios calculate automatically as you type." showFinancialVisual={false} /><div style={{ display:"flex", gap:8, flexWrap:"wrap", borderBottom:`1px solid ${T.border}`, marginBottom:20 }}><button type="button" onClick={()=>setRatioTab("balance")} style={{ ...btnStyle(ratioTab==="balance"?"primary":"outline"), borderRadius:8, marginBottom:8 }}>Balance sheet snapshot</button><button type="button" onClick={()=>setRatioTab("scorecard")} style={{ ...btnStyle(ratioTab==="scorecard"?"primary":"outline"), borderRadius:8, marginBottom:8 }}>Ratio scorecard</button><button type="button" onClick={()=>setRatioTab("inputs")} style={{ ...btnStyle(ratioTab==="inputs"?"primary":"outline"), borderRadius:8, marginBottom:8 }}>Financial inputs & accrual</button></div>
+      <Head eyebrow={`Financial Analysis · Stage 5 · Page ${RATIO_PAGES.findIndex(p=>p.key===ratioTab)+1} of ${RATIO_PAGES.length}`} title={RATIO_PAGES.find(p=>p.key===ratioTab)?.title || "Ratio deep dive"} sub={RATIO_PAGES.find(p=>p.key===ratioTab)?.sub} showFinancialVisual={false} /><div style={{ display:"flex", gap:8, flexWrap:"wrap", borderBottom:`1px solid ${T.border}`, marginBottom:20 }}>{RATIO_PAGES.map((pg,i)=><button key={pg.key} type="button" onClick={()=>setRatioTab(pg.key)} style={{ ...btnStyle(ratioTab===pg.key?"primary":"outline"), borderRadius:8, marginBottom:8 }}>{i+1}. {pg.label}</button>)}</div>
       <SheetReview fa={fa} setFA={setFA} />
       <RatioRecordsImport fa={fa} setFA={setFA} hidePicker={ratioTab==="inputs" && showAccrual} />
           <div style={{ display:ratioTab==="inputs"?"block":"none" }}>{/* financial inputs and accrual adjustments */}<div style={cardStyle()}>
@@ -1964,7 +1972,7 @@ function FA3({ fa, setFA }) {
           </div>
         )}
       </div>
-      <div style={{ ...cardStyle({ borderTop:`4px solid ${T.dgreen}` }), display:ratioTab==="balance"?"block":"none" }}>
+      <div style={{ ...cardStyle({ borderTop:`4px solid ${T.dgreen}` }), display:ratioTab==="asset"?"block":"none" }}>
         <div style={cardLblStyle()}>Asset utilization</div>
         <div style={{ fontSize:12.5, color:T.fgM, marginBottom:14, lineHeight:1.55 }}>
           Three questions that must not be averaged into one. <b>Intensity</b>: how much capital sits under each acre. <b>Turnover</b>: how hard it works. <b>Capacity</b>: how many weeks it sits still. The intensity and turnover rows come from the figures above; capacity needs the counts below, which are shared with the Revenue Diversification Assets lever.
@@ -8103,7 +8111,7 @@ export default function App() {
     : [{ label:`${riskProg.done} of ${riskProg.total} steps done` }];
 
   let backLabel = "← Back"; let backDisabled = (isRisk && risk.stage===1) || (isLeg && leg.stage===1) || (isVis && vis.stage===1);
-  const onBack = () => { if (isAe) { if (aeStage>1) goAdoption(aeStage-1); else setModule("profile"); return; } if (isTs) { if (tsStage>1) goTeam(tsStage-1); else setModule("profile"); return; } if (isVis) { if (vis.stage>1) goVision(vis.stage-1); else setModule("profile"); } else if (isFA) { if (fa.stage>1) goFA(fa.stage-1); else goVision(visTotal); } else if (isRD) { if (rd.stage>1) goRD(rd.stage-1); else goFA(FA_STAGES.length); } else if (isLeg) { if (leg.stage>1) goLegacy(leg.stage-1); else goRD(rdTotal); } else if (isRisk) { if (risk.stage>1) goRisk(risk.stage-1); else goLegacy(legTotal); } };
+  const onBack = () => { if (isAe) { if (aeStage>1) goAdoption(aeStage-1); else setModule("profile"); return; } if (isTs) { if (tsStage>1) goTeam(tsStage-1); else setModule("profile"); return; } if (isVis) { if (vis.stage>1) goVision(vis.stage-1); else setModule("profile"); } else if (isFA) { if (fa.stage===5 && ratioPageIndex(fa)>0) setFA(s => ({ ...s, ratioPage:RATIO_PAGES[ratioPageIndex(s)-1].key })); else if (fa.stage===6) setFA(s => ({ ...s, stage:5, ratioPage:RATIO_PAGES[RATIO_PAGES.length-1].key })); else if (fa.stage>1) goFA(fa.stage-1); else goVision(visTotal); } else if (isRD) { if (rd.stage>1) goRD(rd.stage-1); else goFA(FA_STAGES.length); } else if (isLeg) { if (leg.stage>1) goLegacy(leg.stage-1); else goRD(rdTotal); } else if (isRisk) { if (risk.stage>1) goRisk(risk.stage-1); else goLegacy(legTotal); } };
   if (isVis && vis.stage===1) backLabel = "← Start";
   if (isFA && fa.stage===1) backLabel = "← Strategic Vision";
   if (isRD && rd.stage===1) backLabel = "← Financial Analysis";
@@ -8118,6 +8126,7 @@ export default function App() {
     if (isVis) { if (vis.stage<visTotal) goVision(vis.stage+1); else goFA(1); }
     else if (isFA) {
       if (recordsViewOpen(fa)) { setFA(s => closeRecords(s)); if (typeof window!=="undefined") window.scrollTo({ top:0, behavior:"smooth" }); }
+      else if (fa.stage===5 && ratioPageIndex(fa)<RATIO_PAGES.length-1) { setFA(s => ({ ...s, ratioPage:RATIO_PAGES[ratioPageIndex(s)+1].key })); if (typeof window!=="undefined") window.scrollTo({ top:0, behavior:"smooth" }); }
       else if (fa.stage<faTotal) goFA(fa.stage+1); else goRD(1);
     }
 else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
@@ -8486,7 +8495,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
           <div style={{ height:1, background:"rgba(255,255,255,0.09)", margin:"0 0 8px" }} />
           <nav style={{ flex:1, paddingTop:4 }}>
             {isFA ? <>
-              {[{ label:"Before you start", sub:"Records first, then analysis", start:1, end:1 }, { label:"Financial profile", sub:"Accounting, enterprises & goals", start:2, end:3 }, { label:"Documents needed", sub:"What your ratios still need", start:4, end:4 }, { label:"Peer benchmarking & ratio scorecard", sub:"Performance context", start:5, end:6 }, { label:"Budget & working capital", sub:"Cash flow and accrual planning", start:7, end:7 }].map((item,i) => { const active=stage>=item.start&&stage<=item.end; const done=stage>item.end; return <Fragment key={item.label}>{i===1 && <RecordsRailRow fa={fa} setFA={setFA} ui={recordsUi} />}<div onClick={()=>goFA(item.start)} style={{ display:"flex", alignItems:"flex-start", gap:11, padding:"13px 16px", cursor:"pointer", background:active?"rgba(123,191,50,0.14)":"transparent", borderLeft:active?`3px solid ${T.green}`:"3px solid transparent" }}><div style={{ width:23, height:23, borderRadius:"50%", flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", fontSize:11, fontWeight:700, background:done?T.green:active?T.blue:"rgba(255,255,255,0.12)", color:done||active?"#fff":"rgba(255,255,255,0.58)" }}>{done?<IconCheckSm size={11}/>:i+1}</div><div><div style={{ fontSize:12.5, fontWeight:active?700:600, color:active?"#fff":done?T.green:"rgba(255,255,255,0.72)", lineHeight:1.35 }}>{item.label}</div><div style={{ fontSize:10.5, color:"rgba(255,255,255,0.45)", lineHeight:1.35, marginTop:3 }}>{item.sub}</div></div></div></Fragment>; })}
+              {[{ label:"Before you start", sub:"Records first, then analysis", start:1, end:1 }, { label:"Financial profile", sub:"Accounting, enterprises & goals", start:2, end:3 }, { label:"Documents needed", sub:"Upload, confirm and save", start:4, end:5 }, { label:"Peer benchmarking", sub:"Performance context", start:6, end:6 }, { label:"Budget & working capital", sub:"Cash flow and accrual planning", start:7, end:7 }].map((item,i) => { const active=stage>=item.start&&stage<=item.end; const done=stage>item.end; return <Fragment key={item.label}>{i===1 && <RecordsRailRow fa={fa} setFA={setFA} ui={recordsUi} />}<div onClick={()=>goFA(item.start)} style={{ display:"flex", alignItems:"flex-start", gap:11, padding:"13px 16px", cursor:"pointer", background:active?"rgba(123,191,50,0.14)":"transparent", borderLeft:active?`3px solid ${T.green}`:"3px solid transparent" }}><div style={{ width:23, height:23, borderRadius:"50%", flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", fontSize:11, fontWeight:700, background:done?T.green:active?T.blue:"rgba(255,255,255,0.12)", color:done||active?"#fff":"rgba(255,255,255,0.58)" }}>{done?<IconCheckSm size={11}/>:i+1}</div><div><div style={{ fontSize:12.5, fontWeight:active?700:600, color:active?"#fff":done?T.green:"rgba(255,255,255,0.72)", lineHeight:1.35 }}>{item.label}</div><div style={{ fontSize:10.5, color:"rgba(255,255,255,0.45)", lineHeight:1.35, marginTop:3 }}>{item.sub}</div></div></div></Fragment>; })}
             </> : isVis ? <>
               {VIS_STEPS.map(s => ({ label:s.label, sub:s.sub, start:s.from, end:s.to })).map((item,i) => { const active=stage>=item.start&&stage<=item.end; const done=stage>item.end; return <div key={item.label} onClick={()=>goVision(item.start)} style={{ display:"flex", alignItems:"flex-start", gap:11, padding:"13px 16px", cursor:"pointer", background:active?"rgba(123,191,50,0.14)":"transparent", borderLeft:active?`3px solid ${T.green}`:"3px solid transparent" }}><div style={{ width:23, height:23, borderRadius:"50%", flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", fontSize:11, fontWeight:700, background:done?T.green:active?T.blue:"rgba(255,255,255,0.12)", color:done||active?"#fff":"rgba(255,255,255,0.58)" }}>{done?<IconCheckSm size={11}/>:i+1}</div><div><div style={{ fontSize:12.5, fontWeight:active?700:600, color:active?"#fff":done?T.green:"rgba(255,255,255,0.72)", lineHeight:1.35 }}>{item.label}</div><div style={{ fontSize:10.5, color:"rgba(255,255,255,0.45)", lineHeight:1.35, marginTop:3 }}>{item.sub}</div></div></div>; })}
             </> : isAe ? <AdoptionEfficiencyRail ae={ae} setAe={setAe} ui={{ T }} /> : isTs ? <TeamStructureRail ts={ts} setTs={setTs} ui={{ T }} /> : isRisk ? <RiskReadyRail risk={risk} setRisk={setRisk} profile={profile} fa={fa} team={teamForRisk} adoption={adoptionForRisk} /> : stageDefs.map(s => {
