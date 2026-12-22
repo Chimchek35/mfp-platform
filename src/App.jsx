@@ -585,12 +585,7 @@ function FAIntro() {
       <div style={{ display:"flex", flexWrap:"wrap", alignItems:"stretch", gap:"24px 40px" }}>
         <div style={{ flex:"1 1 340px", display:"flex", flexDirection:"column", gap:20 }}>
           <p style={{ margin:0, fontSize:19, lineHeight:1.5, fontWeight:600, color:T.navy, letterSpacing:"-0.01em", textWrap:"pretty" }}>Know exactly which acres, enterprises, or products are making you money, and which are burning equity.</p>
-          <figure style={{ margin:0, display:"flex", flexDirection:"column", gap:10, padding:"16px 20px", background:T.bg, border:`1px solid ${T.border}`, borderRadius:10 }}>
-            <figcaption style={{ fontSize:11, fontWeight:700, letterSpacing:"0.14em", textTransform:"uppercase", color:T.fgM }}>Two questions TO ANSWER</figcaption>
-            <blockquote style={{ margin:0, fontSize:20, lineHeight:1.3, fontWeight:700, color:T.navy, letterSpacing:"-0.015em" }}>&ldquo;Did you count grain, livestock and supplies on hand at year end?&rdquo;</blockquote>
-            <blockquote style={{ margin:0, fontSize:20, lineHeight:1.3, fontWeight:700, color:T.navy, letterSpacing:"-0.015em" }}>&ldquo;How is the farm really doing?&rdquo;</blockquote>
-          </figure>
-        </div>
+  </div>
         <div style={{ flex:"1 1 340px", display:"flex", flexDirection:"column", justifyContent:"center", gap:14, paddingLeft:24, borderLeft:`2px solid ${T.div}` }}>
           <p style={{ ...prose, fontSize:15, lineHeight:1.65, textWrap:"pretty" }}>Financial analysis matters because it transforms ad hoc, intuition-driven choices into systematic, repeatable decisions grounded in the farm&apos;s own data. A ratio is only as honest as the records under it, so the module works in two parts. <strong style={{ color:T.navy, fontWeight:600 }}>Record keeping</strong> checks what you have, how you keep it, and brings it in. <strong style={{ color:T.navy, fontWeight:600 }}>Financial analysis</strong> then reads that record set as ratios and peer comparisons.</p>
           <p style={{ ...prose, fontSize:15, lineHeight:1.65, color:T.fgM, textWrap:"pretty" }}>You can move ahead with estimates at any point. The work simply tells you how much weight each result can carry.</p>
