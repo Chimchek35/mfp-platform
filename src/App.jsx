@@ -7936,6 +7936,9 @@ export default function App() {
   const [accountReadyFor, setAccountReadyFor] = useState(null);
   const [syncState, setSyncState] = useState("idle");
   const [entitlements, setEntitlements] = useState([]);
+  // Lives in App because FADocuments is declared inside App and remounts on every render,
+  // which would otherwise wipe the busy flag and any upload error the moment the record saves.
+  const [faUpload, setFaUpload] = useState({ uploading:false, errors:[] });
 
   // Modules deployed as their own app are opened at their address. Legacy only
   // leaves once it is unlocked, so the unlock panel can still be shown here.
@@ -8153,8 +8156,9 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
 
   function FADocuments({ fa, setFA }) {
     const docs = fa.documents || [];
-    const [uploading, setUploading] = useState(false);
-    const [uploadErrors, setUploadErrors] = useState([]);
+    const { uploading, errors: uploadErrors } = faUpload;
+    const setUploading = busy => setFaUpload(u => ({ ...u, uploading:busy }));
+    const setUploadErrors = errors => setFaUpload(u => ({ ...u, errors }));
     const uploadOne = uploadFaDocument;
     const isCsv = file => /\.csv$/i.test(file.name) || /csv/i.test(file.type || "");
     const describeImport = ({ summary, filled, ratioFilled, balance }) => {
