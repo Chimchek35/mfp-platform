@@ -16,7 +16,7 @@ export const RECORD_ITEMS = [
     question: "Do you have income statements or Schedule F for the last 2–3 years?",
     matters: "Income statements are a yearly scorecard: what the farm took in, what it spent, and what was left. Looking at 2-3 years shows what is normal, so one great or terrible year does not mislead you. Schedule F is the farm income form filed with your tax return, so you may already have it.",
     why: "Several years of income show what is normal for your farm, not just one good or bad year. Every profitability ratio and the peer comparison start here.",
-    enter: [{ stage: 4, label: "Upload statements (Stage 4)" }, { stage: 6, label: "Type the figures in (Stage 6)" }],
+    enter: [{ stage: 6, label: "Type the figures in (Stage 6)" }],
   },
   {
     id: "balance", label: "Current balance sheet", flagName: "a current balance sheet",
@@ -24,7 +24,7 @@ export const RECORD_ITEMS = [
     question: "Do you have a balance sheet from the last 12 months?",
     matters: "A balance sheet is a snapshot of one day: everything the farm owns on one side, everything it owes on the other. The difference is your net worth. Without it, a farm can show a profit and still be losing ground, and a lender will ask for it first.",
     why: "The balance sheet unlocks the liquidity and solvency ratios and shows whether net worth actually grew. Lenders ask for it first.",
-    enter: [{ stage: 6, label: "Enter balance sheet (Stage 6)" }, { stage: 4, label: "Upload it (Stage 4)" }],
+    enter: [{ stage: 6, label: "Enter balance sheet (Stage 6)" }],
   },
   {
     id: "debt", label: "Debt schedule", flagName: "a list of your loans",

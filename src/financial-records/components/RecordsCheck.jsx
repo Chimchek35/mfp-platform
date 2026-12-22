@@ -22,9 +22,13 @@ export function RecordsCheck({ fa, setFA, ui }) {
     setUploading(id);
     setUploadError((s) => ({ ...s, [id]: "" }));
     for (const file of files) {
+      const tx = ui.readCsv ? await ui.readCsv(file) : null;
       const result = await ui.uploadDocument(file);
       if (result.doc) {
-        setFA((s) => ({ ...s, documents: [...(s.documents || []), { ...result.doc, recordItem: id, status: "Uploaded from the records check" }] }));
+        setFA((s) => {
+          const next = tx && !tx.error && ui.absorbCsv ? ui.absorbCsv(s, tx) : s;
+          return { ...next, documents: [...(next.documents || []), { ...result.doc, recordItem: id, status: "Uploaded from the records check" }] };
+        });
       } else {
         setUploadError((s) => ({ ...s, [id]: result.error }));
       }
