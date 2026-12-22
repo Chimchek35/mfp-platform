@@ -8,7 +8,6 @@ import { HOME_MODULE, apiUrl, externalUrlFor, requestedModule } from "./site.js"
 import UnlockPanel from "./UnlockPanel.jsx";
 import SsoNotice from "./SsoNotice.jsx";
 import { statementInputs, statementReadiness, templateStatements, checkStatement, modelPayload, wordCount, MAX_STATEMENT_WORDS } from "./vision-statement.js";
-import FarmKnowledgeSearch from "./FarmKnowledgeSearch.jsx";
 import { RiskReadyModule, RiskReadyRail, resolvePlan, planProgress, STEPS as RISK_STEPS } from "./risk-ready";
 import { TeamStructureModule, TeamStructureRail } from "./team-structure/index.jsx";
 import { TS_DEFAULT, TS_STAGES, resolveTeam, trackScores } from "./team-structure/lib/model.js";
@@ -48,21 +47,46 @@ const FontStyles = () => (
     .mfp-body-anim{animation:mfpFade .32s cubic-bezier(0.16,1,0.3,1);}
   .mfp-stage-card{max-width:none;margin:0;width:100%;}
   .mfp-stage-card>*{scroll-margin-top:20px;}
-  .mfp-root.mfp-turbotax-flow{background:#eef2f7!important;color:#17233d;}
-  .mfp-root.mfp-turbotax-flow .mfp-flow-header{min-height:82px!important;padding:0 42px!important;border-bottom:1px solid #e2e5ea!important;box-shadow:0 1px 16px rgba(14,28,57,.05);background:#fff!important;}
+  .mfp-root.mfp-turbotax-flow{background:#f4f6fa!important;color:#17233d;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-header{min-height:84px!important;padding:0 28px!important;border-bottom:1px solid #e6eaf1!important;box-shadow:none;background:#fff!important;gap:24px!important;}
   .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(2){display:none;}
  .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(1){min-width:280px;flex-shrink:0;}
- .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(3){gap:8px!important;flex:1;justify-content:safe center;scrollbar-width:thin;}
+ .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(1)>div:first-child{background:#17375e!important;width:44px!important;height:44px!important;border-radius:50%!important;font-size:15px!important;}
+ .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(1) span:first-child{color:#17375e!important;font-size:17px!important;}
+ .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(1) span:last-child{color:#5a6a85!important;}
+ .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(3){gap:6px!important;flex:1;justify-content:safe center;scrollbar-width:thin;}
  .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(3)>div{flex-shrink:0;}
-  .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(3)>div{padding:10px 16px!important;border-radius:999px!important;}
-  .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(3)>div:not([style*="rgb"]){background:transparent!important;}
-  .mfp-root.mfp-turbotax-flow .mfp-flow-rail{width:290px!important;background:linear-gradient(180deg,#083d62 0%,#0b5577 48%,#083d62 100%)!important;border-right:1px solid #062f4b;color:#fff!important;}
-  .mfp-root.mfp-turbotax-flow .mfp-flow-rail div,.mfp-root.mfp-turbotax-flow .mfp-flow-rail span{color:#fff!important;}
-  .mfp-root.mfp-turbotax-flow .mfp-flow-rail nav>div[style*="background: transparent"]{color:#d9edf4!important;}
-  .mfp-root.mfp-turbotax-flow .mfp-flow-rail>div:first-child{padding:34px 24px 22px!important;background:linear-gradient(145deg,#083d62 0%,#0c7390 62%,#20afd2 100%)!important;color:#fff;}
-  .mfp-root.mfp-turbotax-flow .mfp-flow-rail nav{padding:14px 12px;}
-  .mfp-root.mfp-turbotax-flow .mfp-flow-rail nav>div{border-left:0!important;border-radius:12px;padding:13px 14px!important;margin:4px 0;}
-  .mfp-root.mfp-turbotax-flow .mfp-flow-main{background:#fff;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(3)>div{padding:10px 14px!important;border-radius:12px!important;border:1px solid transparent!important;background:transparent!important;gap:0!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(3)>div[style*="background: rgb(238, 242, 247)"]{background:#eef2f9!important;border:1px solid #17375e!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(3)>div>svg,.mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(3)>div>img{display:none!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(3)>div>div>div:first-child{color:#17375e!important;font-size:14.5px!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(3)>div div[style*="width: 62px"]{width:96px!important;background:#d9dfe9!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(3)>div div[style*="width: 62px"]>div{background:#17375e!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-header button{border-radius:10px!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-header button[style*="background: rgb(53, 135, 51)"],.mfp-root.mfp-turbotax-flow .mfp-flow-header button[style*="background: rgb(12, 68, 119)"]{background:#17375e!important;border-color:#17375e!important;color:#fff!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-header{flex-wrap:wrap;row-gap:6px;padding-top:10px!important;padding-bottom:10px!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(3){flex:1 1 440px;min-width:0;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-header>div:nth-child(4){margin-left:auto;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-rail{width:320px!important;margin:24px 0 24px 28px;align-self:flex-start;max-height:calc(100% - 48px);border-radius:18px;background:#fff!important;border:1px solid #e6eaf1!important;color:#5a6a85!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-rail div,.mfp-root.mfp-turbotax-flow .mfp-flow-rail span{color:#5a6a85!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-rail>div:first-child{padding:26px 24px 8px!important;background:transparent!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-rail>div:first-child>div:first-child{color:#17375e!important;font-size:12px!important;letter-spacing:.22em!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-rail>div[style*="height: 1px"]{display:none;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-rail nav{padding:10px 12px;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-rail nav>div{border-left:0!important;border-radius:12px;padding:12px 12px!important;margin:2px 0;background:transparent!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-rail nav>div[style*="rgba(123, 191, 50"]{background:#eaf0f8!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-rail nav>div>div:first-child{width:30px!important;height:30px!important;font-size:12.5px!important;background:#eef1f6!important;color:#5a6a85!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-rail nav>div[style*="rgba(123, 191, 50"]>div:first-child{background:#17375e!important;color:#fff!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-rail nav>div>div:first-child[style*="rgb(53, 135, 51)"]{background:#17375e!important;color:#fff!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-rail nav>div>div:nth-child(2)>div:first-child,.mfp-root.mfp-turbotax-flow .mfp-flow-rail nav>div>div:only-child{color:#17375e!important;font-size:14.5px!important;font-weight:700!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-rail nav>div>div:nth-child(2)>div:nth-child(2){color:#5a6a85!important;font-size:12.5px!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-rail>div[style*="rgba(123, 191, 50, 0.1)"]{background:#f4f6fa!important;border-color:#e6eaf1!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-rail>div:last-child{border-top:1px solid #eef1f6;margin:6px 24px 0;padding:16px 0 22px!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-rail>div:last-child>div:first-child{font-size:12.5px!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-rail>div:last-child>div:last-child{background:#d9dfe9!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-rail>div:last-child>div:last-child>div{background:#17375e!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-rail button{color:#17375e!important;background:#fff!important;border:1px solid #cfd8e6!important;border-radius:10px!important;}
+  .mfp-root.mfp-turbotax-flow .mfp-flow-main{background:transparent;}
   .mfp-root.mfp-turbotax-flow .mfp-flow-main>div:first-child{height:78px!important;padding:0 42px!important;background:#fff!important;}
   .mfp-root.mfp-turbotax-flow .mfp-flow-main>div:nth-child(2){height:6px!important;background:#eef0f4!important;}
   .mfp-root.mfp-turbotax-flow .mfp-flow-main>div:nth-child(2)>div{background:linear-gradient(90deg,#0C4477,#358733)!important;}
@@ -5027,7 +5051,7 @@ function LEG2({ leg, setLegData }) {
   return <div><Head eyebrow="Legacy · Stage 3" title="The successor question" sub="There may be a clear successor, several possibilities, or no successor at all. Naming the reality is the useful first step." /><div style={cardStyle()}><div style={cardLblStyle()}>The successor question</div>{legRow("Is there an identified successor?", <select style={inputStyle()} value={v("successorStatus")} onChange={set("successorStatus")}><option value="">Select</option><option value="working">Yes, and they are already working in the business</option><option value="identified">Yes, identified but not yet involved day to day</option><option value="maybe">Maybe, more than one candidate or nobody has said it out loud</option><option value="none">No, there is no successor</option></select>)}{d.successorStatus === "none" && <><Flag type="info">No successor is a legitimate path, not a failure. It deserves the same rigour as a family transition.</Flag>{legRow("Which direction makes most sense to explore?", <select style={inputStyle()} value={v("noSuccessorPath")} onChange={set("noSuccessorPath")}><option value="">Select</option><option value="sale">Orderly sale of the operation</option><option value="lease">Lease the ground to a neighboring operation</option><option value="employee">Transition to a non-family employee</option><option value="winddown">Planned wind-down over a set number of years</option><option value="unsure">Genuinely unsure, that is the question</option></select>)}</>}{d.successorStatus === "maybe" && <Flag type="warn">More than one candidate, or nobody having said it out loud, is a common starting point. Naming it is the work of the next few stages.</Flag>}</div></div>;
 }
 
-// ── Stage 3 — What exists on paper ───��────────────────────────────────────
+// ── Stage 3 — What exists on paper ───���────────────────────────────────────
 function LEG3({ leg, setLegData }) {
   const d = leg.data || {};
   const v = (k) => d[k] || "";
@@ -7630,9 +7654,8 @@ function DataControls({ state, savedAt, storageOk, signedIn, onImport, onImportP
         <button onClick={pickProfile} style={{ ...btnStyle("outline"), padding:"6px 12px", fontSize:12, whiteSpace:"nowrap" }}>
           Import MFP profile
         </button>
-        <button onClick={()=>setOpen(o=>!o)} style={{ background:"none", border:`1px solid ${T.border}`, borderRadius:5, padding:"6px 12px", cursor:"pointer", font:"inherit", fontSize:12, color:T.fgM, display:"flex", alignItems:"center", gap:7 }}>
-          <span style={{ width:7, height:7, borderRadius:"50%", background: storageOk ? (savedAt ? T.green : T.silver) : T.amber }} />
-          {storageOk ? (savedAt ? `Saved ${relTime(savedAt)}` : "Not saved yet") : "Not saving"}
+        <button onClick={()=>setOpen(o=>!o)} title={storageOk ? (savedAt ? `Saved ${relTime(savedAt)}` : "Not saved yet") : "Not saving"} style={{ background:"none", border:`1px solid ${T.border}`, borderRadius:5, padding:"6px 12px", cursor:"pointer", font:"inherit", fontSize:12, color:T.fgM, display:"flex", alignItems:"center", gap:7, whiteSpace:"nowrap" }}>
+          {storageOk ? "Save options" : "Not saving"}
         </button>
       </div>
       {open && (
@@ -8267,10 +8290,6 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
                 <div style={{ fontSize:12, color:"rgba(255,255,255,0.55)" }}>360° farm business view</div>
               </div>
   <div style={{ height:1, background:"rgba(255,255,255,0.09)", margin:"0 0 8px" }} />
-  <div style={{ padding:"10px 12px 12px" }}>
-    <div style={{ color:"rgba(255,255,255,0.72)", fontSize:10, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:7 }}>Search what you&apos;ve entered</div>
-    <FarmKnowledgeSearch state={{ profile, vision:vis, fa, rd, legacy:leg, risk }} onNavigate={(nextModule) => setModule(nextModule)} />
-  </div>
   <div style={{ padding:"10px 16px", fontSize:12.5, color:T.fgM, lineHeight:1.6 }}>Fill this in once — Financial Analysis and Revenue Diversification each pull matching fields from here instead of asking twice.</div>
               <div style={{ padding:"14px 16px 0" }}>
   <button type="button" onClick={() => window.dispatchEvent(new Event("mfp:open-profile-import"))} style={{ width:"100%", boxSizing:"border-box", ...btnStyle("outline"), borderColor:"rgba(255,255,255,0.35)", color:"#fff", background:"rgba(255,255,255,0.08)", fontSize:12, padding:"9px 10px", display:"block", textAlign:"center" }}>
@@ -8305,10 +8324,6 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
   {!isVis && <div style={{ fontSize:12, color:T.fgM }}>{isFA?"7-stage analysis":isLeg?`${legTotal}-stage transition plan`:isRD?"9-stage planning":`${riskTotal}-step plan builder`}</div>}
           </div>
           <div style={{ height:1, background:"rgba(255,255,255,0.09)", margin:"0 0 8px" }} />
-          <div style={{ padding:"10px 12px 12px" }}>
-            <div style={{ color:"rgba(255,255,255,0.72)", fontSize:10, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:7 }}>Search what you&apos;ve entered</div>
-            <FarmKnowledgeSearch state={{ profile, vision:vis, fa, rd, legacy:leg, risk }} onNavigate={(nextModule) => setModule(nextModule)} />
-          </div>
           <nav style={{ flex:1, paddingTop:4 }}>
             {isFA ? <>
               {[{ label:"Before you start", sub:"Records first, then analysis", start:1, end:1 }, { label:"Financial profile", sub:"Accounting, enterprises & goals", start:2, end:3 }, { label:"Document upload", sub:"Source records for review", start:4, end:4 }, { label:"Budget & working capital", sub:"Cash flow and accrual planning", start:5, end:5 }, { label:"Peer benchmarking & ratio scorecard", sub:"Performance context", start:6, end:7 }].map((item,i) => { const active=stage>=item.start&&stage<=item.end; const done=stage>item.end; return <Fragment key={item.label}>{i===1 && <RecordsRailRow fa={fa} setFA={setFA} ui={recordsUi} />}<div onClick={()=>goFA(item.start)} style={{ display:"flex", alignItems:"flex-start", gap:11, padding:"13px 16px", cursor:"pointer", background:active?"rgba(123,191,50,0.14)":"transparent", borderLeft:active?`3px solid ${T.green}`:"3px solid transparent" }}><div style={{ width:23, height:23, borderRadius:"50%", flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", fontSize:11, fontWeight:700, background:done?T.green:active?T.blue:"rgba(255,255,255,0.12)", color:done||active?"#fff":"rgba(255,255,255,0.58)" }}>{done?<IconCheckSm size={11}/>:i+1}</div><div><div style={{ fontSize:12.5, fontWeight:active?700:600, color:active?"#fff":done?T.green:"rgba(255,255,255,0.72)", lineHeight:1.35 }}>{item.label}</div><div style={{ fontSize:10.5, color:"rgba(255,255,255,0.45)", lineHeight:1.35, marginTop:3 }}>{item.sub}</div></div></div></Fragment>; })}

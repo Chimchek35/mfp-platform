@@ -90,7 +90,10 @@ export default function AccountMenu({ ui, session, pending, syncState }) {
   if (!user) {
     return (
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <span style={{ fontSize: 11, color: T.fgS, maxWidth: 170, textAlign: "right", lineHeight: 1.4 }}>Saved on this browser only · sign in to keep it with you</span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13, color: T.fgM, whiteSpace: "nowrap" }}>
+          <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "50%", background: T.green }} />
+          Saved on this browser only
+        </span>
         <button type="button" onClick={() => setDialogOpen(true)} style={{ ...btnStyle("primary"), padding: "8px 14px", fontSize: 13, whiteSpace: "nowrap" }}>Sign in</button>
         {dialogOpen && <AuthDialog ui={ui} onClose={() => setDialogOpen(false)} />}
       </div>
