@@ -12,6 +12,29 @@ export function RecordsCheck({ fa, setFA, ui }) {
   const [answers, setAnswers] = useState(saved);
   const [done, setDone] = useState(false);
   const set = (patch) => setAnswers((a) => ({ ...a, ...patch }));
+  const [uploading, setUploading] = useState(null);
+  const [uploadError, setUploadError] = useState({});
+  const docsFor = (id) => (fa.documents || []).filter((d) => d.recordItem === id);
+  const onUpload = async (id, e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (!files.length) return;
+    setUploading(id);
+    setUploadError((s) => ({ ...s, [id]: "" }));
+    for (const file of files) {
+      const tx = ui.readCsv ? await ui.readCsv(file) : null;
+      const result = await ui.uploadDocument(file);
+      if (result.doc) {
+        setFA((s) => {
+          const next = tx && !tx.error && ui.absorbCsv ? ui.absorbCsv(s, tx) : s;
+          return { ...next, documents: [...(next.documents || []), { ...result.doc, recordItem: id, status: "Uploaded from the records check" }] };
+        });
+      } else {
+        setUploadError((s) => ({ ...s, [id]: result.error }));
+      }
+    }
+    setUploading(null);
+  };
 
   const choices = (id) => (id === "income" ? [["yes", "Yes"], ["partial", "Some years"], ["no", "No"]] : [["yes", "Yes"], ["no", "No"]]);
   const complete = RECORD_ITEMS.every((it) => answers[it.id]);
@@ -75,10 +98,21 @@ export function RecordsCheck({ fa, setFA, ui }) {
       {RECORD_ITEMS.map((it) => (
         <div key={it.id} style={cardStyle()}>
           <div style={cardLblStyle()}>{it.label}</div>
-          <p style={{ margin: "0 0 12px", color: T.navy, fontSize: 14.5, fontWeight: 600, lineHeight: 1.45 }}>{it.question}</p>
+          <p style={{ margin: "0 0 8px", color: T.navy, fontSize: 14.5, fontWeight: 600, lineHeight: 1.45 }}>{it.question}</p>
+          <p style={{ margin: "0 0 12px", color: T.fgM, fontSize: 13, lineHeight: 1.55 }}><strong style={{ color: T.navy }}>Why it matters. </strong>{it.matters}</p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }} role="group" aria-label={it.question}>
             {choices(it.id).map(([v, label]) => <button key={v} type="button" aria-pressed={answers[it.id] === v} onClick={() => set({ [it.id]: v })} style={pill(answers[it.id] === v)}>{label}</button>)}
           </div>
+          {(answers[it.id] === "yes" || answers[it.id] === "partial") && it.id !== "inventory" && ui.uploadDocument && (
+            <div style={{ marginTop: 14, paddingTop: 14, borderTop: `1px solid ${T.div}` }}>
+              <label htmlFor={`records-upload-${it.id}`} style={{ display: "block", fontSize: 13, fontWeight: 700, color: T.navy, marginBottom: 4 }}>Upload it now (optional)</label>
+              <div style={{ fontSize: 12.5, color: T.fgM, lineHeight: 1.5, marginBottom: 8 }}>{it.full}. PDF, photo or CSV, up to 4 MB each. You can skip this and add it later.</div>
+              <input id={`records-upload-${it.id}`} type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.csv,text/csv" disabled={uploading === it.id} onChange={(e) => onUpload(it.id, e)} style={{ width: "100%", padding: 10, border: `1px dashed ${T.blue}`, borderRadius: 8, background: T.blueL }} />
+              {uploading === it.id && <div role="status" style={{ marginTop: 6, fontSize: 12, color: T.fgS }}>Uploading…</div>}
+              {uploadError[it.id] && <div role="alert" style={{ marginTop: 6, fontSize: 12.5, color: T.red || "#b3261e" }}>{uploadError[it.id]}</div>}
+              {docsFor(it.id).map((d) => <div key={d.id} style={{ marginTop: 6, fontSize: 12.5, color: T.dgreen || T.navy, fontWeight: 600 }}>Uploaded: {d.name}</div>)}
+            </div>
+          )}
           {it.id === "balance" && answers.balance === "yes" && (
             <label style={{ display: "block", marginTop: 12, fontSize: 12.5, color: T.fgM }}>As of
               <input type="month" value={answers.balanceAsOf || ""} onChange={(e) => set({ balanceAsOf: e.target.value })} style={{ ...inputStyle(), marginTop: 4, maxWidth: 200 }} />
