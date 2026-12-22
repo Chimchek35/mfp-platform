@@ -1815,6 +1815,7 @@ const RATIO_PAGES = [
   { key:"balance", label:"Balance sheet snapshot", title:"Balance sheet snapshot", sub:"Confirm the beginning and end-of-year balance sheet figures read from your records, then save them." },
   { key:"inputs", label:"Financial inputs & accrual", title:"Financial inputs & accrual", sub:"Confirm income, expenses and the accrual adjustments that turn cash figures into true farm income." },
   { key:"asset", label:"Asset utilization", title:"Asset utilization", sub:"Confirm how hard your land, machinery and livestock work, measured separately because they must not be averaged together." },
+  { key:"comparable", label:"Comparability inputs", title:"What makes your ratios comparable", sub:"Confirm the land, machinery, labor and expense figures that separate performance from balance sheet structure." },
 ];
 function ratioPageIndex(fa) { return Math.max(0, RATIO_PAGES.findIndex(p => p.key === (fa.ratioPage || "scorecard"))); }
 function FA3({ fa, setFA }) {
@@ -1928,7 +1929,7 @@ function FA3({ fa, setFA }) {
           ))}
         </div>
       </div>
-      <div style={{ ...cardStyle({ borderTop:`4px solid ${T.blue}` }), display:ratioTab==="balance"?"block":"none" }}>
+      <div style={{ ...cardStyle({ borderTop:`4px solid ${T.blue}` }), display:ratioTab==="comparable"?"block":"none" }}>
         <div style={cardLblStyle()}>What makes your ratios comparable to another farm</div>
         <div style={{ fontSize:12.5, color:T.fgM, marginBottom:4, lineHeight:1.55 }}>
           Two operations with identical crops, yields and management can show an operating expense ratio of 67% or 98% depending on whether they own their ground or rent it. Neither is better run. Any benchmark that compares both against the same threshold is measuring balance sheet structure and calling it performance.
