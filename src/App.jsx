@@ -561,84 +561,141 @@ const parseFinancialCsv = (text) => {
   });
 };
 
-function FAIntro() {
-  const prose = { fontSize:15, color:T.fg, lineHeight:1.7, margin:0 };
-  const sectionHead = (label) => (
-    <div style={{ display:"flex", alignItems:"center", gap:14, margin:"44px 0 20px" }}>
-      <span style={{ fontSize:11, fontWeight:700, letterSpacing:"0.14em", textTransform:"uppercase", color:T.blue, whiteSpace:"nowrap" }}>{label}</span>
-      <span aria-hidden="true" style={{ flex:1, height:1, background:T.border }} />
-    </div>
-  );
-  const steps = (items) => (
-    <ol style={{ margin:0, paddingLeft:22, display:"flex", flexDirection:"column", gap:12, fontSize:14.5, color:T.fg, lineHeight:1.6, maxWidth:760 }}>
-      {items.map(([h, w]) => <li key={h}><strong style={{ color:T.navy, fontWeight:600 }}>{h}.</strong> {w}</li>)}
-    </ol>
-  );
-  const levels = [
-    { h:"Preliminary", dot:T.amber, tint:T.amberL, d:"Some records are missing or only estimated. Every result still appears, and each one is labeled Preliminary so no one mistakes an estimate for a finding.", e:"You have last year's income but no balance sheet yet. Profitability ratios show; liquidity and solvency wait." },
-    { h:"Full", dot:T.moss, tint:T.greenL, d:"Income history, a current balance sheet, a loan list and this year's budget are all confirmed, either by your figures or by an advisor who has seen them.", e:"Your accountant confirms the balance sheet, and the loan list ties to it. Ratios and peer comparisons carry full weight." },
-  ];
+// Shared "Before you start" layout used by every module cover page. The score
+// card reads straight from the uploaded MFP assessment profile, never a default.
+const INTRO_TAGS = {
+  Foundation: { bg:T.blueL, fg:T.blue }, Records:{ bg:T.blueL, fg:T.blue }, Baseline:{ bg:T.blueL, fg:T.blue },
+  Decisions:{ bg:T.amberL, fg:T.amber }, Analysis:{ bg:T.amberL, fg:T.amber }, Plan:{ bg:T.amberL, fg:T.amber },
+  Share:{ bg:T.greenL, fg:T.green }, Act:{ bg:T.greenL, fg:T.green },
+};
+const introBlockScore = (profile, blockN) => {
+  const raw = profile && isMFPProfile(profile.mfpProfile) ? profile.mfpProfile : null;
+  if (!raw) return null;
+  const b = computeBlockScores(raw).blocks[String(blockN)];
+  return b && b.score100 != null ? b : null;
+};
+function IntroScoreCard({ profile, blockN, label }) {
+  const b = introBlockScore(profile, blockN);
+  const band = !b ? null : b.score100 >= 75 ? "Strong" : b.score100 >= 50 ? "Developing" : "Early";
+  const bandTone = !b ? null : b.score100 >= 75 ? { bg:T.greenL, fg:T.green } : b.score100 >= 50 ? { bg:T.blueL, fg:T.blue } : { bg:T.amberL, fg:T.amber };
   return (
-    <div>
-      <Head eyebrow="Financial Analysis · Before you start" title="Why financial analysis matters" sub="" showFinancialVisual={false} />
-
-      <div style={{ display:"flex", flexWrap:"wrap", alignItems:"stretch", gap:"24px 40px" }}>
-        <div style={{ flex:"1 1 340px", display:"flex", flexDirection:"column", gap:20 }}>
-          <p style={{ margin:0, fontSize:19, lineHeight:1.5, fontWeight:600, color:T.navy, letterSpacing:"-0.01em", textWrap:"pretty" }}>Know exactly which acres, enterprises, or products are making you money, and which are burning equity.</p>
-  </div>
-        <div style={{ flex:"1 1 340px", display:"flex", flexDirection:"column", justifyContent:"center", gap:14, paddingLeft:24, borderLeft:`2px solid ${T.div}` }}>
-          <p style={{ ...prose, fontSize:15, lineHeight:1.65, textWrap:"pretty" }}>Financial analysis matters because it transforms ad hoc, intuition-driven choices into systematic, repeatable decisions grounded in the farm&apos;s own data. A ratio is only as honest as the records under it, so the module works in two parts. <strong style={{ color:T.navy, fontWeight:600 }}>Record keeping</strong> checks what you have, how you keep it, and brings it in. <strong style={{ color:T.navy, fontWeight:600 }}>Financial analysis</strong> then reads that record set as ratios and peer comparisons.</p>
-          <p style={{ ...prose, fontSize:15, lineHeight:1.65, color:T.fgM, textWrap:"pretty" }}>You can move ahead with estimates at any point. The work simply tells you how much weight each result can carry.</p>
-        </div>
+    <div style={{ background:T.bgAlt, border:`1px solid ${T.border}`, borderRadius:14, padding:"16px 20px", display:"flex", flexDirection:"column", gap:10 }}>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:10 }}>
+        <span style={{ fontSize:15, fontWeight:700, color:T.navy }}>{label}</span>
+        {band && <span style={{ fontSize:11.5, fontWeight:700, padding:"3px 10px", borderRadius:999, background:bandTone.bg, color:bandTone.fg }}>{band}</span>}
       </div>
-
-      {sectionHead("What to have nearby")}
-      <p style={{ ...prose, color:T.fgM, marginBottom:14, maxWidth:680 }}>You do not need these to begin, and the first step only asks whether you have them. They are what the rest of the module reads.</p>
-      <ul style={{ margin:0, paddingLeft:20, display:"flex", flexDirection:"column", gap:6, fontSize:14.5, color:T.fg, lineHeight:1.6, maxWidth:760 }}>
-        {RECORD_ITEMS.map((it) => <li key={it.id}>{it.full}</li>)}
-      </ul>
-
-      {sectionHead("How to start")}
-      <ol style={{ margin:0, paddingLeft:20, display:"flex", flexDirection:"column", gap:8, fontSize:14.5, color:T.fg, lineHeight:1.6, maxWidth:760 }}>
-        <li>The first time through, a short records check asks five yes or no questions. It takes about a minute and you will not see it again unless you retake it.</li>
-        <li>If something is missing, you can work on it first or continue with estimates. Nothing is blocked.</li>
-        <li>Sample figures never count as records. Only numbers you enter, import or have an advisor confirm do.</li>
-        <li>Your answers save as you go, so you can stop and come back.</li>
-      </ol>
-
-      {sectionHead("Part one: record keeping")}
-      {steps([
-        ["Your accounting profile", "Whether you keep books on a cash or accrual basis, who prepares them and where they live decides which ratios can be compared fairly, and where an adjustment is needed."],
-        ["Enterprise registry and shared costs", "Naming each enterprise and how shared costs are split lets profit be read per enterprise, not just for the whole farm."],
-        ["Upload your documents", "Statements and budgets you already have are read in and reviewed by you, so you are not retyping figures."],
-        ["Budgeting and working capital", "Separates profit from timing: what arrives, what is committed and what remains available through the year."],
-      ])}
-
-      {sectionHead("Part two: financial analysis")}
-      {steps([
-        ["Ratio deep dive", "Turns the record set into liquidity, solvency, profitability, repayment and efficiency ratios, each read against what it can honestly say."],
-        ["Peer benchmarking", "Sets your ratios beside similar farms, so you see where the operation stands and where the room to improve is."],
-      ])}
-
-      {sectionHead("Two levels of reliability")}
-      <p style={{ ...prose, color:T.fgM, marginBottom:20, maxWidth:680 }}>Every analysis result carries one of two labels, set by how much of your record set is confirmed. You can improve it at any time by returning to the records check.</p>
-      <dl style={{ margin:0, display:"flex", flexWrap:"wrap", gap:14 }}>
-        {levels.map((t) => (
-          <div key={t.h} style={{ flex:"1 1 240px", display:"flex", flexDirection:"column", background:T.bg, border:`1px solid ${T.border}`, borderRadius:10, overflow:"hidden" }}>
-            <div aria-hidden="true" style={{ height:4, background:t.dot }} />
-            <div style={{ padding:"18px 20px 16px", display:"flex", flexDirection:"column", gap:10, flex:1 }}>
-              <dt style={{ fontSize:16, fontWeight:700, color:T.navy, letterSpacing:"-0.005em" }}>{t.h}</dt>
-              <dd style={{ margin:0, fontSize:14, color:T.fg, lineHeight:1.6, flex:1 }}>{t.d}</dd>
-            </div>
-            <dd style={{ margin:0, padding:"12px 20px 14px", background:t.tint, fontSize:13, color:T.fgM, lineHeight:1.55 }}>
-              <span style={{ display:"block", fontSize:10.5, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", color:T.navy, marginBottom:4 }}>For example</span>
-              {t.e}
-            </dd>
+      {b ? (<>
+        <div style={{ display:"flex", alignItems:"center", gap:14 }}>
+          <div role="progressbar" aria-valuenow={b.score100} aria-valuemin={0} aria-valuemax={100} aria-label={`${label} score`} style={{ flex:1, height:8, borderRadius:999, background:T.border, overflow:"hidden" }}>
+            <div style={{ width:`${b.score100}%`, height:"100%", background:T.navy, borderRadius:999 }} />
           </div>
-        ))}
-      </dl>
+          <span style={{ fontSize:20, fontWeight:700, color:T.navy, whiteSpace:"nowrap" }}>{b.score100} <span style={{ fontSize:14, fontWeight:600, color:T.fgS }}>/ 100</span></span>
+        </div>
+        <span style={{ fontSize:12.5, color:T.fgM }}>Your starting point from the assessment</span>
+      </>) : (
+        <span style={{ fontSize:13, color:T.fgM, lineHeight:1.5 }}>No MFP assessment profile is loaded yet. Import your MFP profile and your score for this area appears here.</span>
+      )}
     </div>
   );
+}
+function ModuleIntro({ showHeader = true, step = 1, steps, minutes = 5, subtitle, heading, lead, body = [], valueLabel, valueQuote, scoreLabel, scoreBlock, profile, howToStart = [], process = [], processLabel = "The process, and why each step is there", ctaTitle = "Ready when you are", ctaNote, ctaLabel, onStart }) {
+  const eyebrow = { fontSize:11.5, fontWeight:700, letterSpacing:"0.16em", textTransform:"uppercase", color:T.navy };
+  const badge = { width:36, height:36, borderRadius:10, display:"grid", placeItems:"center", fontSize:14, fontWeight:700, flexShrink:0 };
+  const card = { background:"#fff", border:`1px solid ${T.border}`, borderRadius:14 };
+  return (
+    <div style={{ display:"flex", flexDirection:"column", gap:28 }}>
+      {showHeader && (
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+          <div style={{ display:"flex", alignItems:"center", gap:12, flexWrap:"wrap" }}>
+            <span style={eyebrow}>Step {step} of {steps}</span>
+            <span style={{ fontSize:12, fontWeight:600, padding:"3px 10px", borderRadius:999, background:T.blueL, color:T.blue }}>About {minutes} minutes</span>
+          </div>
+          <h1 style={{ margin:0, fontSize:36, fontWeight:800, color:T.navy, lineHeight:1.1, letterSpacing:"-0.02em", textWrap:"balance" }}>Before you start</h1>
+          <p style={{ margin:0, fontSize:17, color:T.fgM, lineHeight:1.5 }}>{subtitle}</p>
+        </div>
+      )}
+
+      <section style={{ ...card, padding:"32px 36px", display:"flex", flexWrap:"wrap", gap:"28px 40px", alignItems:"flex-start" }}>
+        <div style={{ flex:"1 1 340px", display:"flex", flexDirection:"column", gap:18 }}>
+          <h2 style={{ margin:0, fontSize:28, fontWeight:800, color:T.navy, letterSpacing:"-0.015em", lineHeight:1.2, textWrap:"balance" }}>{heading}</h2>
+          <p style={{ margin:0, fontSize:19, lineHeight:1.55, color:T.navy, textWrap:"pretty" }}>{lead}</p>
+          {body.map((p, i) => <p key={i} style={{ margin:0, fontSize:15, lineHeight:1.7, color:T.fgM, textWrap:"pretty" }}>{p}</p>)}
+        </div>
+        <div style={{ flex:"1 1 320px", display:"flex", flexDirection:"column", gap:16 }}>
+          <div style={{ background:T.navy, color:"#fff", borderRadius:14, padding:"26px 28px", display:"flex", flexDirection:"column", gap:12 }}>
+            <span style={{ fontSize:11.5, fontWeight:700, letterSpacing:"0.16em", textTransform:"uppercase", color:"#fff", opacity:0.8 }}>{valueLabel}</span>
+            <p style={{ margin:0, fontSize:valueQuote.length > 60 ? 22 : 30, fontWeight:800, lineHeight:1.2, letterSpacing:"-0.01em", textWrap:"balance" }}>&ldquo;{valueQuote}&rdquo;</p>
+          </div>
+          <IntroScoreCard profile={profile} blockN={scoreBlock} label={scoreLabel} />
+        </div>
+      </section>
+
+      <section aria-labelledby="intro-how" style={{ display:"flex", flexDirection:"column", gap:14 }}>
+        <h3 id="intro-how" style={{ ...eyebrow, margin:0 }}>How to start</h3>
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(240px, 1fr))", gap:14 }}>
+          {howToStart.map(([h, d], i) => (
+            <div key={h} style={{ ...card, padding:"22px 24px", display:"flex", flexDirection:"column", gap:10 }}>
+              <span style={{ ...badge, borderRadius:"50%", background:T.bgAlt, color:T.navy }}>{i + 1}</span>
+              <h4 style={{ margin:0, fontSize:17, fontWeight:700, color:T.navy }}>{h}</h4>
+              <p style={{ margin:0, fontSize:14.5, lineHeight:1.6, color:T.fgM }}>{d}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="intro-process" style={{ display:"flex", flexDirection:"column", gap:14 }}>
+        <h3 id="intro-process" style={{ ...eyebrow, margin:0 }}>{processLabel}</h3>
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(320px, 1fr))", gap:14 }}>
+          {process.map(([h, tag, d], i) => {
+            const tone = INTRO_TAGS[tag] || INTRO_TAGS.Foundation;
+            return (
+              <div key={h} style={{ ...card, padding:"20px 22px", display:"flex", gap:16, alignItems:"flex-start" }}>
+                <span style={{ ...badge, background:T.navy, color:"#fff" }}>{i + 1}</span>
+                <div style={{ display:"flex", flexDirection:"column", gap:6, minWidth:0 }}>
+                  <div style={{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
+                    <h4 style={{ margin:0, fontSize:18, fontWeight:700, color:T.navy }}>{h}</h4>
+                    <span style={{ fontSize:11.5, fontWeight:700, padding:"2px 10px", borderRadius:999, background:tone.bg, color:tone.fg }}>{tag}</span>
+                  </div>
+                  <p style={{ margin:0, fontSize:14.5, lineHeight:1.6, color:T.fgM, textWrap:"pretty" }}>{d}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section style={{ ...card, padding:"22px 28px", display:"flex", flexWrap:"wrap", alignItems:"center", justifyContent:"space-between", gap:16 }}>
+        <div style={{ display:"flex", flexDirection:"column", gap:4 }}>
+          <h3 style={{ margin:0, fontSize:19, fontWeight:700, color:T.navy }}>{ctaTitle}</h3>
+          <p style={{ margin:0, fontSize:14.5, color:T.fgM }}>{ctaNote}</p>
+        </div>
+        <button type="button" onClick={onStart} style={{ ...btnStyle("primary"), fontSize:15, padding:"12px 24px" }}>{ctaLabel} &rarr;</button>
+      </section>
+    </div>
+  );
+}
+
+function FAIntro({ profile, onStart, total }) {
+  return <ModuleIntro steps={total} minutes={5} subtitle="Why financial analysis matters, and how this module works"
+    heading="Why financial analysis matters"
+    lead="Financial analysis transforms ad hoc, intuition-driven choices into systematic, repeatable decisions grounded in the farm's own data."
+    body={["A ratio is only as honest as the records under it, so the module works in two parts. Record keeping checks what you have and brings it in. Financial analysis then reads that record set as ratios and peer comparisons. Every result is labeled Preliminary or Full, so you always know how much weight it can carry."]}
+    valueLabel="What financial analysis tells you" valueQuote="Know exactly which acres, enterprises, or products are making you money, and which are burning equity."
+    scoreLabel="Financial Metrics & Analysis" scoreBlock={11} profile={profile}
+    howToStart={[
+      ["Check your records", "A short records check asks five yes or no questions. It takes about a minute and you will not see it again unless you retake it."],
+      ["Estimates are fine", "If something is missing you can work on it first or continue with estimates. Sample figures never count as records."],
+      ["Your answers save as you go", "Stop and come back at any time. Only numbers you enter, import or have an advisor confirm count as records."],
+    ]}
+    process={[
+      ["Accounting profile", "Records", "Whether you keep books on a cash or accrual basis, and who prepares them, decides which ratios compare fairly."],
+      ["Enterprise registry", "Records", "Naming each enterprise and how shared costs are split lets profit be read per enterprise, not just for the whole farm."],
+      ["Upload documents", "Records", "Statements and budgets you already have are read in and reviewed by you, so you are not retyping figures."],
+      ["Budget & working capital", "Records", "Separates profit from timing: what arrives, what is committed and what remains available through the year."],
+      ["Ratio deep dive", "Analysis", "Turns the record set into liquidity, solvency, profitability, repayment and efficiency ratios."],
+      ["Peer benchmarking", "Analysis", "Sets your ratios beside similar farms, so you see where the operation stands and where the room to improve is."],
+    ]}
+    ctaNote="Nothing is blocked. You can move ahead with estimates at any point." ctaLabel="Start with your accounting profile" onStart={onStart} />;
 }
 
 function FA0({ fa, setFA }) {
@@ -2352,31 +2409,27 @@ const scoredOpps = (rd, fa) => { const d=rd.data||{}; const g=d.goals2||{}; cons
 // ───────────────────────────────────────────────────────────────────────
 // RD STAGE 1 — Before you start
 // ─────────────────────────────────────────────────────────────────────────
-function RD0() {
-  const list = (items) => <ul style={{ margin:0, paddingLeft:20, display:"flex", flexDirection:"column", gap:6, fontSize:15, lineHeight:1.55, color:T.fg }}>{items.map((x) => <li key={x}>{x}</li>)}</ul>;
-  return (
-    <div>
-      <Head eyebrow="Revenue Diversification · Before you start" title="Why revenue diversification matters" sub="" />
-      <div style={{ display:"flex", flexWrap:"wrap", alignItems:"stretch", gap:"24px 40px", marginBottom:24 }}>
-        <div style={{ flex:"1 1 340px", display:"flex", flexDirection:"column", justifyContent:"center" }}>
-          <p style={{ margin:0, fontSize:19, lineHeight:1.5, fontWeight:600, color:T.navy, letterSpacing:"-0.01em", textWrap:"pretty" }}>Stabilize income and reduce risk by adding a second or third sturdy leg to the stool.</p>
-        </div>
-        <div style={{ flex:"1 1 340px", display:"flex", flexDirection:"column", justifyContent:"center", paddingLeft:24, borderLeft:`2px solid ${T.div}` }}>
-          <p style={{ fontSize:15, lineHeight:1.65, color:T.fg, margin:0, textWrap:"pretty" }}>Farm revenue diversification strategy turns a farm&apos;s income model into a more resilient and scalable business that can absorb shocks and grow over time without sacrificing its long-term vision.</p>
-        </div>
-      </div>
-      <div style={{ display:"flex", flexWrap:"wrap", gap:16 }}>
-        <div style={{ ...cardStyle(), flex:"1 1 260px" }}>
-          <div style={cardLblStyle()}>Have on hand</div>
-          {list(["Your Financial Analysis results, if finished", "A count of your machinery, buildings and acres", "Your seasonal labor calendar", "Any ideas you have already been considering"])}
-        </div>
-        <div style={{ ...cardStyle(), flex:"1 1 260px" }}>
-          <div style={cardLblStyle()}>How it carries forward</div>
-          {list(["Your Strategic Vision and Financial Analysis answers load in automatically", "You can review and change anything before moving on", "Your answers save as you go, so you can stop and come back"])}
-        </div>
-      </div>
-    </div>
-  );
+function RD0({ profile, onStart, total }) {
+  return <ModuleIntro steps={total} minutes={5} subtitle="Why revenue diversification matters, and how this module works"
+    heading="Why revenue diversification matters"
+    lead="A farm revenue diversification strategy turns the farm's income model into a more resilient, scalable business that can absorb shocks and grow over time without sacrificing its long-term vision."
+    body={["New income only helps if it fits your people, equipment, market and appetite for more complexity. This module tests the fit before you chase an idea."]}
+    valueLabel="The goal of diversifying" valueQuote="Stabilize income and reduce risk by adding a second or third sturdy leg to the stool."
+    scoreLabel="Income Diversification" scoreBlock={5} profile={profile}
+    howToStart={[
+      ["Start from your answers", "Your Strategic Vision and Financial Analysis answers load in automatically. Review and change anything before moving on."],
+      ["Have these nearby", "Your Financial Analysis results, a count of machinery, buildings and acres, your seasonal labor calendar, and any ideas you are considering."],
+      ["Your answers save as you go", "Stop and come back at any time."],
+    ]}
+    process={[
+      ["Baseline & readiness", "Baseline", "Confirms the farm profile and how ready the operation is to take on something new."],
+      ["Goal alignment", "Baseline", "Ties diversification to what you want the farm to make possible."],
+      ["People, assets & capital", "Baseline", "Takes stock of the people, equipment and money you could put behind a new income stream."],
+      ["Opportunity mapping", "Analysis", "Ranks ideas by how well they fit your lever, capital, time and season."],
+      ["Barriers, policy & grants", "Analysis", "Names what could stop an idea and which programs could help."],
+      ["Scenarios & action plan", "Plan", "Compares options, sequences them against your reserves, and ends in a plan you can act on."],
+    ]}
+    ctaNote="Your earlier answers are already loaded into the next step." ctaLabel="Start with baseline & readiness" onStart={onStart} />;
 }
 
 // ───────────────────────────────────────────────────────────────────────
@@ -4974,7 +5027,7 @@ function LEG2({ leg, setLegData }) {
   return <div><Head eyebrow="Legacy · Stage 3" title="The successor question" sub="There may be a clear successor, several possibilities, or no successor at all. Naming the reality is the useful first step." /><div style={cardStyle()}><div style={cardLblStyle()}>The successor question</div>{legRow("Is there an identified successor?", <select style={inputStyle()} value={v("successorStatus")} onChange={set("successorStatus")}><option value="">Select</option><option value="working">Yes, and they are already working in the business</option><option value="identified">Yes, identified but not yet involved day to day</option><option value="maybe">Maybe, more than one candidate or nobody has said it out loud</option><option value="none">No, there is no successor</option></select>)}{d.successorStatus === "none" && <><Flag type="info">No successor is a legitimate path, not a failure. It deserves the same rigour as a family transition.</Flag>{legRow("Which direction makes most sense to explore?", <select style={inputStyle()} value={v("noSuccessorPath")} onChange={set("noSuccessorPath")}><option value="">Select</option><option value="sale">Orderly sale of the operation</option><option value="lease">Lease the ground to a neighboring operation</option><option value="employee">Transition to a non-family employee</option><option value="winddown">Planned wind-down over a set number of years</option><option value="unsure">Genuinely unsure, that is the question</option></select>)}</>}{d.successorStatus === "maybe" && <Flag type="warn">More than one candidate, or nobody having said it out loud, is a common starting point. Naming it is the work of the next few stages.</Flag>}</div></div>;
 }
 
-// ── Stage 3 — What exists on paper ────────────────────────────────────────
+// ── Stage 3 — What exists on paper ───��────────────────────────────────────
 function LEG3({ leg, setLegData }) {
   const d = leg.data || {};
   const v = (k) => d[k] || "";
@@ -6310,141 +6363,27 @@ const visStats = (vis) => {
 
 
 // ── Vision intro — why this matters, and the vocabulary the module uses ──────
-function VIS_INTRO() {
-  const terms = [
-    { h:"Competitive advantage", dot:T.moss, d:"Something your operation does that a well-run neighbor could not easily match, and that would still be true if you stepped back for a year.", w:"Your vision should protect and build on these first.", e:"The only certified organic storage within 60 miles. A 20-year direct contract with the local creamery." },
-    { h:"Core competency", dot:T.blue, d:"Something you genuinely do well and that keeps you in the game, but that a good operator down the road could also do if they put their mind to it.", w:"These keep the operation competitive. The vision decides which ones to push toward becoming an advantage.", e:"Planting and harvesting on time. Equipment that starts when it should. Long days." },
-    { h:"Personal strength", dot:T.amber, d:"A real strength that lives in one person rather than in the business. Valuable, but it leaves when they do.", w:"The vision needs a plan to hand these on or write them down, especially before a transition.", e:"Landlord relationships one family member has built over thirty years." },
-  ];
-  const tint = { [T.moss]:T.greenL, [T.blue]:T.blueL, [T.amber]:T.amberL };
-  const prose = { fontSize:15, color:T.fg, lineHeight:1.7, margin:0 };
-  const sectionHead = (label) => (
-    <div style={{ display:"flex", alignItems:"center", gap:14, margin:"44px 0 20px" }}>
-      <span style={{ fontSize:11, fontWeight:700, letterSpacing:"0.14em", textTransform:"uppercase", color:T.blue, whiteSpace:"nowrap" }}>{label}</span>
-      <span aria-hidden="true" style={{ flex:1, height:1, background:T.border }} />
-    </div>
-  );
-  const cellBase = { padding:"18px 20px", fontSize:13.5, lineHeight:1.5, verticalAlign:"top" };
-  const axisHead = { ...cellBase, textAlign:"left", fontSize:12, fontWeight:600, color:T.fgM, letterSpacing:"0.02em" };
-  const result = (dot, label) => <span style={{ display:"inline-flex", alignItems:"center", gap:9, fontSize:15, fontWeight:700, color:T.navy }}><span aria-hidden="true" style={{ width:10, height:10, borderRadius:3, background:dot, flexShrink:0 }} />{label}</span>;
-  return (
-    <div>
-      <Head eyebrow="Strategic vision · Before you start" title="Why strategic vision matters" sub="" />
-
-      <div style={{ display:"flex", flexWrap:"wrap", alignItems:"stretch", gap:"24px 40px" }}>
-        <div style={{ flex:"1 1 340px", display:"flex", flexDirection:"column", gap:20 }}>
-          <p style={{ margin:0, fontSize:19, lineHeight:1.5, fontWeight:600, color:T.navy, letterSpacing:"-0.01em", textWrap:"pretty" }}>Every year a farm says yes or no to a few hundred things. Which ground to rent. Which machine to replace. Who to hire, and which neighbor&apos;s offer to turn down.</p>
-          <figure style={{ margin:0, display:"flex", flexDirection:"column", gap:6, padding:"16px 20px", background:T.bg, border:`1px solid ${T.border}`, borderRadius:10 }}>
-            <figcaption style={{ fontSize:11, fontWeight:700, letterSpacing:"0.14em", textTransform:"uppercase", color:T.fgM }}>The one question a vision answers</figcaption>
-            <blockquote style={{ margin:0, fontSize:22, lineHeight:1.3, fontWeight:700, color:T.navy, letterSpacing:"-0.015em" }}>&ldquo;What are we trying to be?&rdquo;</blockquote>
-          </figure>
-        </div>
-        <div style={{ flex:"1 1 340px", display:"flex", flexDirection:"column", justifyContent:"center", gap:14, paddingLeft:24, borderLeft:`2px solid ${T.div}` }}>
-          <p style={{ ...prose, margin:0, fontSize:15, lineHeight:1.65, textWrap:"pretty" }}>A strategic vision is simply the answer to <strong style={{ color:T.navy, fontWeight:600 }}>&ldquo;what are we trying to be?&rdquo;</strong> written down clearly enough that the next decision can be checked against it, by you, by an employee, by a successor, or by a lender reading it cold.</p>
-          <p style={{ ...prose, margin:0, fontSize:15, lineHeight:1.65, color:T.fgM, textWrap:"pretty" }}>This module starts with what your farm wants to make possible, then builds a strategic direction from your farm&apos;s reality: what it can actually do, the values that guide it, and the rules that keep decisions on course.</p>
-        </div>
-      </div>
-
-      {sectionHead("How to start")}
-      <ol style={{ margin:0, paddingLeft:20, display:"flex", flexDirection:"column", gap:8, fontSize:14.5, color:T.fg, lineHeight:1.6, maxWidth:760 }}>
-        <li>Your answers from the Maximum Farm Potential assessment load into the next page automatically. You review, edit, or remove them rather than starting from a blank page.</li>
-        <li>Each step opens with why it matters and an example, so you can work through it on your own.</li>
-        <li>Nothing goes into the final document until you approve it, and approved work updates your farm profile.</li>
-      </ol>
-
-      {sectionHead("The process, and why each step is there")}
-      <ol style={{ margin:0, paddingLeft:22, display:"flex", flexDirection:"column", gap:12, fontSize:14.5, color:T.fg, lineHeight:1.6, maxWidth:760 }}>
-        {[
-          ["Capabilities", "Naming what the operation is good at, and sorting it into advantage, competency or personal strength, shows what a vision can truly build on."],
-          ["Core values", "Values are what you will not trade away. Choosing and clarifying them first means the vision reflects the people leading it."],
-          ["Trade-offs", "At times, real decisions pit one good thing against another. Settling in advance which wins keeps the vision from being a list of wishes."],
-          ["Rules", "A value that is not turned into a rule is easy to set aside under pressure. Rules make the values usable in practice."],
-          ["Decision coverage", "Checks that your rules speak to the decisions farms actually face, so gaps show up before the decision does."],
-          ["The vision and the document", "Pulls the work into one statement you approve and one document you can hand to a successor, a lender or an advisor."],
-          ["Rollout guide", "A vision only helps if the people it affects hear it. This step plans how to share it and when to review it."],
-        ].map(([h, w]) => (
-          <li key={h}><strong style={{ color:T.navy, fontWeight:600 }}>{h}.</strong> {w}</li>
-        ))}
-      </ol>
-
-      {sectionHead("Three kinds of capability")}
-      <p style={{ ...prose, color:T.fgM, marginBottom:20, maxWidth:680 }}><strong style={{ color:T.navy, fontWeight:600 }}>Capabilities</strong> is the umbrella word in the menu for everything your operation is good at. You will sort each capability into one of three kinds, because each kind asks something different of your strategic vision.</p>
-      <dl style={{ margin:0, display:"flex", flexWrap:"wrap", gap:14 }}>
-        {terms.map((t) => (
-          <div key={t.h} style={{ flex:"1 1 240px", display:"flex", flexDirection:"column", background:T.bg, border:`1px solid ${T.border}`, borderRadius:10, overflow:"hidden" }}>
-            <div aria-hidden="true" style={{ height:4, background:t.dot }} />
-            <div style={{ padding:"18px 20px 16px", display:"flex", flexDirection:"column", gap:10, flex:1 }}>
-              <dt style={{ fontSize:16, fontWeight:700, color:T.navy, letterSpacing:"-0.005em" }}>{t.h}</dt>
-              <dd style={{ margin:0, fontSize:14, color:T.fg, lineHeight:1.6, flex:1 }}>{t.d}</dd>
-              <dd style={{ margin:0, fontSize:13, color:T.navy, lineHeight:1.55 }}><strong style={{ fontWeight:600 }}>Why it matters: </strong>{t.w}</dd>
-            </div>
-            <dd style={{ margin:0, padding:"12px 20px 14px", background:tint[t.dot], fontSize:13, color:T.fgM, lineHeight:1.55 }}>
-              <span style={{ display:"block", fontSize:10.5, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", color:T.navy, marginBottom:4 }}>For example</span>
-              {t.e}
-            </dd>
-          </div>
-        ))}
-      </dl>
-
-      {sectionHead("How you tell them apart")}
-      <p style={{ ...prose, color:T.fgM, marginBottom:20, maxWidth:620 }}>Each strength you name gets two questions. The answers place it on this grid.</p>
-      <div style={{ overflowX:"auto", border:`1px solid ${T.border}`, borderRadius:12, background:T.bg }}>
-        <table style={{ width:"100%", minWidth:560, borderCollapse:"separate", borderSpacing:8, tableLayout:"fixed" }}>
-          <colgroup>
-            <col style={{ width:"22%" }} />
-            <col />
-            <col />
-          </colgroup>
-          <thead>
-            <tr>
-              <th scope="col" style={{ ...axisHead, padding:"10px 12px 4px", verticalAlign:"bottom" }}>
-                <span style={{ display:"block", fontSize:10.5, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", color:T.blue }}>Two questions</span>
-              </th>
-              <th scope="col" style={{ ...axisHead, padding:"10px 16px 4px", verticalAlign:"bottom" }}>
-                <span style={{ display:"block", fontSize:10.5, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", color:T.fgM, marginBottom:4 }}>Could a neighbor match it?</span>
-                <span style={{ fontSize:14, fontWeight:700, color:T.navy }}>No</span>
-              </th>
-              <th scope="col" style={{ ...axisHead, padding:"10px 16px 4px", verticalAlign:"bottom" }}>
-                <span style={{ display:"block", fontSize:10.5, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", color:T.fgM, marginBottom:4 }}>Could a neighbor match it?</span>
-                <span style={{ fontSize:14, fontWeight:700, color:T.navy }}>Yes</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row" style={{ ...axisHead, padding:"16px 12px", verticalAlign:"middle", borderTop:`1px solid ${T.div}` }}>
-                <span style={{ display:"block", fontSize:10.5, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", color:T.fgM, marginBottom:4 }}>If you stepped back a year</span>
-                <span style={{ fontSize:14, fontWeight:700, color:T.navy }}>It still holds</span>
-              </th>
-              <td style={{ ...cellBase, background:T.greenL, borderRadius:8, padding:"20px 22px", verticalAlign:"middle" }}>
-                {result(T.moss, "Competitive advantage")}
-                <span style={{ display:"block", marginTop:6, paddingLeft:19, color:T.fgM }}>Rare. Protect it and build on it.</span>
-              </td>
-              <td style={{ ...cellBase, background:T.blueL, borderRadius:8, padding:"20px 22px", verticalAlign:"middle" }}>
-                {result(T.blue, "Core competency")}
-                <span style={{ display:"block", marginTop:6, paddingLeft:19, color:T.fgM }}>Common. Keep it sharp; it keeps you in the game.</span>
-              </td>
-            </tr>
-            <tr>
-              <th scope="row" style={{ ...axisHead, padding:"16px 12px", verticalAlign:"middle", borderTop:`1px solid ${T.div}` }}>
-                <span style={{ display:"block", fontSize:10.5, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", color:T.fgM, marginBottom:4 }}>If you stepped back a year</span>
-                <span style={{ fontSize:14, fontWeight:700, color:T.navy }}>It fades</span>
-              </th>
-              <td colSpan={2} style={{ ...cellBase, background:T.amberL, borderRadius:8, padding:"20px 22px", verticalAlign:"middle" }}>
-                {result(T.amber, "Personal strength")}
-                <span style={{ display:"block", marginTop:6, paddingLeft:19, color:T.fgM }}>Either answer to the first question. It belongs to the business only once it is handed on or written down.</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div style={{ display:"flex", alignItems:"flex-start", gap:14, marginTop:20, padding:"16px 20px", background:T.blueL, borderRadius:10 }}>
-        <span aria-hidden="true" style={{ width:10, height:10, marginTop:7, borderRadius:3, background:T.blue, flexShrink:0 }} />
-        <p style={{ ...prose, color:T.fg, maxWidth:760 }}><strong style={{ color:T.navy, fontWeight:600 }}>Expect most of your list to land in Core competency.</strong> That is normal. Real advantages are rare by definition, and they are usually built out of a competency someone kept pushing on.</p>
-      </div>
-    </div>
-  );
+function VIS_INTRO({ profile, onStart }) {
+  return <ModuleIntro showHeader={false} subtitle=""
+    heading="Why strategic vision matters"
+    lead="Every year a farm says yes or no to a few hundred things. Which ground to rent. Which machine to replace. Who to hire, and which neighbor's offer to turn down."
+    body={["A strategic vision is the answer to one question, written down clearly enough that the next decision can be checked against it, by you, an employee, a successor, or a lender reading it cold."]}
+    valueLabel="The one question a vision answers" valueQuote="What are we trying to be?"
+    scoreLabel="Strategic Vision & Planning" scoreBlock={10} profile={profile}
+    howToStart={[
+      ["Start from your answers", "Your Maximum Farm Potential assessment answers load into the next page. Review, edit or remove them instead of starting from a blank page."],
+      ["Work at your own pace", "Each step opens with why it matters and an example, so you can work through it on your own."],
+      ["You approve everything", "Nothing goes into the final document until you approve it, and approved work updates your farm profile."],
+    ]}
+    process={[
+      ["Capabilities", "Foundation", "Naming what the operation is good at, and sorting it into advantage, competency or personal strength, shows what a vision can truly build on."],
+      ["Values", "Foundation", "Values are what you will not trade away. Choosing them first means the vision reflects the people leading it."],
+      ["Rules", "Decisions", "Rules turn values into everyday calls, so the same decision gets made the same way whoever is making it."],
+      ["Strategic vision", "Decisions", "With capabilities, values and rules in place, the direction is written from what the farm can actually do."],
+      ["Document", "Share", "Nothing goes into the final document until you approve it, and approved work updates your farm profile."],
+      ["Rollout", "Share", "A vision only works if the people making decisions know it, so this step plans how to share it and when to revisit it."],
+    ]}
+    ctaNote="Your assessment answers are already loaded into the next step." ctaLabel="Start with Capabilities" onStart={onStart} />;
 }
 
 function VIS1({ vis, setVis, profile, setProfile, goProfile }) {
@@ -8103,7 +8042,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
 </div>
   }
   const FA_BODY = [
-  <FAIntro />, <FA0 fa={fa} setFA={setFA} />, <FA1Registry fa={fa} setFA={setFA} />,
+  <FAIntro profile={profile} total={faTotal} onStart={()=>goFA(2)} />, <FA0 fa={fa} setFA={setFA} />, <FA1Registry fa={fa} setFA={setFA} />,
   <FADocuments fa={fa} setFA={setFA} />, <FABudget fa={fa} setFA={setFA} />, <FA3 fa={fa} setFA={setFA} />, <FA4 fa={fa} setFA={setFA} />,
   ];
   const recordsUi = { T, cardStyle, cardLblStyle, btnStyle, inputStyle, Flag, Head };
@@ -8113,7 +8052,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
     {FA_BODY[fa.stage-1]}
   </>;
   const RD_BODY = [
-    <RD0 />, <RD1 rd={rd} setRData={setRData} fa={fa} profile={profile} />, <RD2 rd={rd} setRData={setRData} />, <RD3 rd={rd} setRData={setRData} fa={fa} setFA={setFA} goFA={goFA} />,
+    <RD0 profile={profile} total={rdTotal} onStart={()=>goRD(2)} />, <RD1 rd={rd} setRData={setRData} fa={fa} profile={profile} />, <RD2 rd={rd} setRData={setRData} />, <RD3 rd={rd} setRData={setRData} fa={fa} setFA={setFA} goFA={goFA} />,
     <RD4 rd={rd} setRData={setRData} fa={fa} />, <RD5 rd={rd} setRData={setRData} />, <RDPolicyEnablers rd={rd} setRData={setRData} />,
     <RD6 rd={rd} setRData={setRData} profile={profile} />, <RD7 rd={rd} setRData={setRData} fa={fa} />, <RD8 rd={rd} fa={fa} />,
   ];
@@ -8157,7 +8096,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
     : legRole === "compare" ? <LegCompare leg={leg} setLegData={setLegData} setSucc={setSucc} />
     : LEG_BODY[stage-1];
   const VIS_BODY = [
-  <VIS_INTRO />,
+  <VIS_INTRO profile={profile} onStart={()=>goVision(2)} />,
   <VIS1 vis={vis} setVis={setVis} profile={profile} setProfile={setProfile} goProfile={()=>setModule("eagle-eye")} />,
   <VIS2 vis={vis} setVis={setVis} kind="advantage" />,
   <VIS_VALUES vis={vis} setVis={setVis} profile={profile} />,
