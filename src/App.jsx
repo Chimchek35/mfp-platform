@@ -1822,6 +1822,7 @@ function FA3({ fa, setFA }) {
   const R = faRatiosOf(fa);
   const { hasData, hasAccrualData, nfi, nfifo, oer, dscr, assetTurnover, sgr, ratios: RATIOS, peerClass, assetUtilization: AU } = R;
   const [showAccrual, setShowAccrual] = useState(hasAccrualData || fa.returnTo?.tab === "inputs");
+  const [tierTab, setTierTab] = useState(1);
   const ratioTab = fa.ratioPage || "scorecard";
   const setRatioTab = key => setFA(s => ({ ...s, ratioPage:key }));
   useEffect(() => { if (fa.returnTo) setFA(s => ({ ...s, ratioPage:s.returnTo?.tab || s.ratioPage || "scorecard", returnTo:null })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1886,8 +1887,8 @@ function FA3({ fa, setFA }) {
   return (
     <div>
       <Head eyebrow={`Financial Analysis · Stage 5 · Page ${RATIO_PAGES.findIndex(p=>p.key===ratioTab)+1} of ${RATIO_PAGES.length}`} title={RATIO_PAGES.find(p=>p.key===ratioTab)?.title || "Ratio deep dive"} sub={RATIO_PAGES.find(p=>p.key===ratioTab)?.sub} showFinancialVisual={false} /><div style={{ borderBottom:`1px solid ${T.border}`, marginBottom:20, paddingBottom:12 }}><button type="button" onClick={()=>setRatioTab("scorecard")} style={{ ...btnStyle(ratioTab==="scorecard"?"primary":"outline"), borderRadius:8 }}>1. Ratio scorecard</button><div style={{ marginTop:12, marginLeft:18, paddingLeft:14, borderLeft:`2px solid ${T.border}` }}><div style={{ fontSize:11, fontWeight:700, color:T.fgS, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:8 }}>Upload or update the information behind your ratios</div><div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>{RATIO_PAGES.filter(pg=>pg.key!=="scorecard").map((pg,i)=><button key={pg.key} type="button" onClick={()=>setRatioTab(pg.key)} style={{ ...btnStyle(ratioTab===pg.key?"primary":"outline"), borderRadius:8 }}>{"1."+(i+1)} {pg.label}</button>)}</div></div></div>
-      <SheetReview fa={fa} setFA={setFA} />
-      <RatioRecordsImport fa={fa} setFA={setFA} hidePicker={ratioTab==="inputs" && showAccrual} />
+      {ratioTab!=="scorecard" && <SheetReview fa={fa} setFA={setFA} />}
+      {ratioTab!=="scorecard" && <RatioRecordsImport fa={fa} setFA={setFA} hidePicker={ratioTab==="inputs" && showAccrual} />}
           <div style={{ display:ratioTab==="inputs"?"block":"none" }}>{/* financial inputs and accrual adjustments */}<div style={cardStyle()}>
         <div style={cardLblStyle()}>Financial data</div>
         <UploadInstead setFA={setFA} tab="inputs" />
@@ -2070,6 +2071,10 @@ function FA3({ fa, setFA }) {
               <Flag type="info">Tier 2 and 3 labels are percentiles within a <b>{peerClass.label}</b> peer class of {peerClass.n.toLocaleString()} farms: strong is the top quartile, vulnerable the bottom. Tier 3 ratios carry a structural denominator; the land-excluded and economic versions are the comparable forms.</Flag>
             </div>
           )}
+          <div role="tablist" aria-label="Ratio tier" style={{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:12 }}>
+            {[1,2,3].map(t => <button key={t} type="button" role="tab" aria-selected={tierTab===t} onClick={()=>setTierTab(t)} style={{ ...btnStyle(tierTab===t?"primary":"outline"), borderRadius:8 }}>{FA_TIER[t].label}</button>)}
+          </div>
+          <div style={{ marginBottom:14, padding:"12px 14px", background:T.bgAlt, borderRadius:8, fontSize:13, color:T.fgM, lineHeight:1.55 }}><b style={{ color:T.fg }}>{FA_TIER[tierTab].label}.</b> {FA_TIER[tierTab].desc}</div>
           <div style={{ display:"grid", gridTemplateColumns:"1fr 54px 100px 160px", gap:8, background:T.bgAlt, borderRadius:6, padding:"8px 12px", marginBottom:4 }}>
             {["Ratio","Tier","Your value","Benchmark"].map((hh,i)=>(<div key={i} style={{ fontSize:11, fontWeight:700, color:T.fgS, textTransform:"uppercase", letterSpacing:"0.05em", textAlign:i===2?"right":i===1?"center":"left" }}>{hh}</div>))}
           </div>
@@ -2087,13 +2092,14 @@ function FA3({ fa, setFA }) {
             };
             return (
               <>
-                {coreRatios.map(row)}
-                <div style={{ display:"flex", alignItems:"baseline", gap:10, padding:"14px 12px 6px" }}>
+                {coreRatios.filter(r => r.tier === tierTab).map(row)}
+                {UTIL_GROUPS.some(([g]) => RATIOS.some(r => r.group === g && r.tier === tierTab)) && <div style={{ display:"flex", alignItems:"baseline", gap:10, padding:"14px 12px 6px" }}>
                   <span style={{ fontSize:11, fontWeight:700, color:T.fgS, textTransform:"uppercase", letterSpacing:"0.08em" }}>Asset utilization</span>
                   <span style={{ fontSize:11, color:T.fgS }}>Efficiency sub-block · intensity, turnover and capacity kept apart</span>
-                </div>
+                </div>}
                 {UTIL_GROUPS.map(([g, label]) => {
-                  const rows = RATIOS.filter(r => r.group === g);
+                  const rows = RATIOS.filter(r => r.group === g && r.tier === tierTab);
+                  if (!rows.length) return null;
                   return (
                     <div key={g}>
                       <div style={{ padding:"6px 12px 2px", fontSize:10.5, fontWeight:700, color:T.fgM, textTransform:"uppercase", letterSpacing:"0.06em" }}>{label}</div>
@@ -2104,9 +2110,6 @@ function FA3({ fa, setFA }) {
               </>
             );
           })()}
-          <div style={{ display:"flex", gap:16, flexWrap:"wrap", marginTop:12, fontSize:11.5, color:T.fgS, lineHeight:1.5 }}>
-            {[1,2,3].map(t => <div key={t} style={{ flex:"1 1 200px" }}><b style={{ color:T.fgM }}>{FA_TIER[t].label}.</b> {FA_TIER[t].desc}</div>)}
-          </div>
           <div style={{ marginTop:14 }}>
             {nfi!==null && nfi<0 && <Flag type="danger">Net farm income is negative — depreciation and interest are eroding equity.</Flag>}
             {nfi!==null && nfi>=0 && R.econTotalExpense!==null && R.econTotalExpense>1 && <Flag type="warn">Cash net farm income is positive, but the economic total expense ratio is {R.econTotalExpense.toFixed(2)}. Once owned land and your own labor are charged at market, this operation is not earning a return on them. That is a precise way into a conversation that is otherwise difficult to open.</Flag>}
