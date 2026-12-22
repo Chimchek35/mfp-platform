@@ -94,7 +94,8 @@ export function RecordsCheck({ fa, setFA, ui }) {
       {RECORD_ITEMS.map((it) => (
         <div key={it.id} style={cardStyle()}>
           <div style={cardLblStyle()}>{it.label}</div>
-          <p style={{ margin: "0 0 12px", color: T.navy, fontSize: 14.5, fontWeight: 600, lineHeight: 1.45 }}>{it.question}</p>
+          <p style={{ margin: "0 0 8px", color: T.navy, fontSize: 14.5, fontWeight: 600, lineHeight: 1.45 }}>{it.question}</p>
+          <p style={{ margin: "0 0 12px", color: T.fgM, fontSize: 13, lineHeight: 1.55 }}><strong style={{ color: T.navy }}>Why it matters. </strong>{it.matters}</p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }} role="group" aria-label={it.question}>
             {choices(it.id).map(([v, label]) => <button key={v} type="button" aria-pressed={answers[it.id] === v} onClick={() => set({ [it.id]: v })} style={pill(answers[it.id] === v)}>{label}</button>)}
           </div>
