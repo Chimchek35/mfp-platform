@@ -758,7 +758,7 @@ function ModuleIntro({ showHeader = true, step = 1, steps, minutes = 5, subtitle
 }
 
 function FAIntro({ profile, onStart, total }) {
-  return <ModuleIntro steps={total} minutes={5} subtitle="Why financial analysis matters, and how this module works"
+  return <ModuleIntro showHeader={false} steps={total} minutes={5} subtitle="Why financial analysis matters, and how this module works"
     heading="Why financial analysis matters"
     lead="Financial analysis transforms ad hoc, intuition-driven choices into systematic, repeatable decisions grounded in the farm's own data."
     body={["A ratio is only as honest as the records under it, so the module works in two parts. Record keeping checks what you have and brings it in. Financial analysis then reads that record set as ratios and peer comparisons. Every result is labeled Preliminary or Full, so you always know how much weight it can carry."]}
@@ -8328,14 +8328,22 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
   const stageVisual = flowLabels.length ? <div aria-label={`${moduleName} progress map`} style={{ display:"flex", alignItems:"center", gap:0, marginBottom:26, padding:"14px 18px", background:T.bgAlt, borderRadius:16, border:`1px solid ${T.div}`, overflowX:"auto" }}>{flowLabels.map((label,i)=>{ const n=Math.min(i+1, total); const [from,to]=(flowLabels.length===6 && total===7 ? [[1,1],[2,3],[4,4],[5,5],[6,6],[7,7]][i] : null) || [n,n]; const active=stage>=from && stage<=to; const done=stage>to; return <Fragment key={label}><div style={{ minWidth:78, display:"flex", flexDirection:"column", alignItems:"center", gap:6, color:active?T.navy:done?T.green:T.fgS }}><div style={{ width:28, height:28, borderRadius:"50%", display:"grid", placeItems:"center", background:active?T.blue:done?T.green:"#fff", color:active||done?"#fff":T.fgS, fontSize:11, fontWeight:800, border:`1px solid ${active?T.blue:done?T.green:T.border}` }}>{done?<IconCheckSm size={12}/>:i+1}</div><span style={{ fontSize:10.5, fontWeight:active?750:550, whiteSpace:"nowrap" }}>{label}</span></div>{i<flowLabels.length-1&&<div style={{ minWidth:18, height:2, background:done?T.green:T.border, marginBottom:22 }} />}</Fragment>})}</div> : null;
   const stageCard = (
   <section className={isRisk ? "mfp-risk-stage" : "mfp-stage-card"} aria-label={isVis ? `${moduleName} step ${visStepIndex(stage)+1} of ${VIS_STEPS.length}` : `${moduleName} question ${stage} of ${total}`}>
-  {stageVisual}
+  {!isFA && stageVisual}
+  {isFA && <div style={{ display:"flex", flexDirection:"column", gap:4, marginBottom:14, paddingBottom:14, borderBottom:`1px solid ${T.div}` }}>
+    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, flexWrap:"wrap" }}>
+      <span style={{ fontSize:11.5, fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase", color:T.blue }}>Step {stage} of {total}</span>
+      <div style={{ display:"flex", gap:6, alignItems:"center" }}><RecordsHelpLink setFA={setFA} ui={recordsUi} />{chips.map((c,i) => (<span key={i} style={{ fontSize:11, fontWeight:600, padding:"3px 10px", borderRadius:999, background:T.greenL, color:"#2F6E28", whiteSpace:"nowrap" }}>{c.label}</span>))}</div>
+    </div>
+    <h2 style={{ fontSize:26, fontWeight:750, color:T.navy, margin:0, lineHeight:1.2, textWrap:"balance" }}>{stage === 1 ? "Before you start" : stageDefs[stage-1]?.label}</h2>
+    <span style={{ fontSize:14, color:T.fgM, lineHeight:1.5 }}>{stage === 1 ? "Why financial analysis matters, and how this module works" : moduleSupport}</span>
+  </div>}
   {isVis && <div style={{ display:"flex", flexDirection:"column", gap:4, marginBottom:14, paddingBottom:14, borderBottom:`1px solid ${T.div}` }}>
     <span style={{ fontSize:11.5, fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase", color:T.blue }}>Step {visStepIndex(stage)+1} of {VIS_STEPS.length}</span>
     <h2 style={{ fontSize:26, fontWeight:750, color:T.navy, margin:0, lineHeight:1.2, textWrap:"balance" }}>{stage === 1 ? "Before you start" : VIS_STEPS[visStepIndex(stage)].label}</h2>
     <span style={{ fontSize:14, color:T.fgM, lineHeight:1.5 }}>{stage === 1 ? "Why a strategic vision matters, and how this module works" : VIS_STEPS[visStepIndex(stage)].sub}</span>
   </div>}
   {false && <div style={{ marginBottom:26, borderRadius:16, overflow:"hidden", border:`1px solid ${T.div}`, background:T.bgAlt }}><img src="/strategic-vision-roadmap.png" alt="Strategic vision roadmap from capabilities and values to a statement, profile, and final document" style={{ display:"block", width:"100%", height:150, objectFit:"cover" }} /><div style={{ display:"flex", justifyContent:"space-between", gap:10, padding:"10px 14px", color:T.fgS, fontSize:11.5 }}><span>Build the next decision-ready layer</span><span style={{ color:T.green, fontWeight:700 }}>Stage {stage} of {total}</span></div></div>}
-  {!isVis && <div style={{ maxWidth:900, marginBottom:26, color:T.fgS, fontSize:14, lineHeight:1.6 }}>{moduleSupport}</div>}
+  {!isVis && !isFA && <div style={{ maxWidth:900, marginBottom:26, color:T.fgS, fontSize:14, lineHeight:1.6 }}>{moduleSupport}</div>}
   {isVis && <VisSequence n={stage} />}
   {body}
   </section>
@@ -8529,7 +8537,7 @@ else if (isRD) { if (rd.stage<rdTotal) goRD(rd.stage+1); else goLegacy(1); }
 
         {/* Main */}
         <div className="mfp-flow-main" style={{ flex:1, overflowY:"auto", display:"flex", flexDirection:"column" }}>
-          <div style={{ background:"#fff", borderBottom:`1px solid ${T.border}`, padding:"0 28px", height:50, display:isVis?"none":"flex", alignItems:"center", justifyContent:"space-between", flexShrink:0 }}>
+          <div style={{ background:"#fff", borderBottom:`1px solid ${T.border}`, padding:"0 28px", height:50, display:(isVis||isFA)?"none":"flex", alignItems:"center", justifyContent:"space-between", flexShrink:0 }}>
             <div style={{ fontSize:14, fontWeight:700, letterSpacing:"0.04em", color:T.navy }}>{!isVis && <>{isFA?"Financial Analysis":isRD?"Revenue Diversification":isRisk?"Risk Ready":isTs?"Team and Structure":isAe?"Adoption and Efficiency":"Maximum Farm Potential"} <span style={{ color:T.fgS, fontWeight:500 }}>· Stage {stage} of {total}</span><span style={{ color:T.fgS, fontWeight:500 }}> / {stageDefs[stage-1]?.label}</span></>}</div>
             <div style={{ display:"flex", gap:6, alignItems:"center" }}>{isFA && <RecordsHelpLink setFA={setFA} ui={recordsUi} />}{chips.map((c,i) => (<span key={i} style={{ fontSize:11, fontWeight:600, padding:"3px 10px", borderRadius:999, background:T.greenL, color:"#2F6E28", whiteSpace:"nowrap" }}>{c.label}</span>))}</div>
           </div>
