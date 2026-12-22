@@ -586,8 +586,8 @@ function FAIntro() {
         <div style={{ flex:"1 1 340px", display:"flex", flexDirection:"column", gap:20 }}>
           <p style={{ margin:0, fontSize:19, lineHeight:1.5, fontWeight:600, color:T.navy, letterSpacing:"-0.01em", textWrap:"pretty" }}>Know exactly which acres, enterprises, or products are making you money, and which are burning equity.</p>
           <figure style={{ margin:0, display:"flex", flexDirection:"column", gap:10, padding:"16px 20px", background:T.bg, border:`1px solid ${T.border}`, borderRadius:10 }}>
-            <figcaption style={{ fontSize:11, fontWeight:700, letterSpacing:"0.14em", textTransform:"uppercase", color:T.fgM }}>Two questions, in this order</figcaption>
-            <blockquote style={{ margin:0, fontSize:20, lineHeight:1.3, fontWeight:700, color:T.navy, letterSpacing:"-0.015em" }}>&ldquo;What do our records say?&rdquo;</blockquote>
+            <figcaption style={{ fontSize:11, fontWeight:700, letterSpacing:"0.14em", textTransform:"uppercase", color:T.fgM }}>Two questions TO ANSWER</figcaption>
+            <blockquote style={{ margin:0, fontSize:20, lineHeight:1.3, fontWeight:700, color:T.navy, letterSpacing:"-0.015em" }}>&ldquo;Did you count grain, livestock and supplies on hand at year end?&rdquo;</blockquote>
             <blockquote style={{ margin:0, fontSize:20, lineHeight:1.3, fontWeight:700, color:T.navy, letterSpacing:"-0.015em" }}>&ldquo;How is the farm really doing?&rdquo;</blockquote>
           </figure>
         </div>
