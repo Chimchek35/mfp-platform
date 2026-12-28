@@ -42,21 +42,17 @@ export function TeamStructureRail({ ts, setTs, ui }) {
   const go = (n) => setTs((s) => ({ ...s, stage: n }));
   return (
     <>
-      {MOVEMENTS.map((mv) => {
-        const steps = TS_STAGES.filter((s) => s.movement === mv.id);
+      {TS_STAGES.map((s) => {
+        const active = s.n === stage, done = s.n < stage;
+        const movement = MOVEMENTS.find((mv) => mv.id === s.movement);
         return (
-          <div key={mv.id} style={{ marginBottom: 6 }}>
-            <div style={{ padding: "10px 16px 4px", color: "rgba(255,255,255,0.72)", fontSize: 10, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase" }}>{mv.label}</div>
-            {steps.map((s) => {
-              const active = s.n === stage, done = s.n < stage;
-              return (
-                <button key={s.n} type="button" onClick={() => go(s.n)} aria-current={active ? "step" : undefined}
-                  style={{ display: "flex", alignItems: "center", gap: 11, width: "100%", padding: "9px 16px", cursor: "pointer", border: 0, font: "inherit", textAlign: "left", background: active ? "rgba(123,191,50,0.12)" : "transparent", borderLeft: active ? `3px solid ${T.green}` : "3px solid transparent" }}>
-                  <span style={{ width: 21, height: 21, borderRadius: "50%", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700, background: done ? T.green : active ? T.blue : "rgba(255,255,255,0.12)", color: done || active ? "#fff" : "rgba(255,255,255,0.5)" }}>{done ? "✓" : s.n}</span>
-                  <span style={{ fontSize: 13, fontWeight: active ? 600 : 400, color: active ? "#fff" : done ? "rgba(255,255,255,0.75)" : "rgba(255,255,255,0.55)" }}>{s.label}</span>
-                </button>
-              );
-            })}
+          <div key={s.n} onClick={() => go(s.n)} aria-current={active ? "step" : undefined}
+            style={{ display: "flex", alignItems: "flex-start", gap: 11, padding: "13px 16px", cursor: "pointer", background: active ? "rgba(123,191,50,0.14)" : "transparent", borderLeft: active ? `3px solid ${T.green}` : "3px solid transparent" }}>
+            <div style={{ width: 23, height: 23, borderRadius: "50%", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700, background: done ? T.green : active ? T.blue : "rgba(255,255,255,0.12)", color: done || active ? "#fff" : "rgba(255,255,255,0.58)" }}>{done ? "✓" : s.n}</div>
+            <div>
+              <div style={{ fontSize: 12.5, fontWeight: active ? 700 : 600, color: active ? "#fff" : done ? T.green : "rgba(255,255,255,0.72)", lineHeight: 1.35 }}>{s.label}</div>
+              <div style={{ fontSize: 10.5, color: "rgba(255,255,255,0.45)", lineHeight: 1.35, marginTop: 3 }}>{movement ? movement.sub : ""}</div>
+            </div>
           </div>
         );
       })}
