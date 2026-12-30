@@ -39,6 +39,47 @@ function PersonSelect({ ui, people, value, onChange, label }) {
   );
 }
 
+const OTHER_HOLDER = "__other__";
+
+function HolderSelect({ ui, people, value, onChange, label }) {
+  const names = [...new Set(people.map((p) => p.name.trim()).filter(Boolean))];
+  const current = value || "";
+  const [otherOpen, setOtherOpen] = useState(false);
+  const isOther = otherOpen || (current !== "" && !names.includes(current));
+  const selectValue = isOther ? OTHER_HOLDER : current;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <select
+        aria-label={label}
+        value={selectValue}
+        onChange={(e) => {
+          if (e.target.value === OTHER_HOLDER) {
+            setOtherOpen(true);
+            if (names.includes(current)) onChange("");
+          } else {
+            setOtherOpen(false);
+            onChange(e.target.value);
+          }
+        }}
+        style={ui.inputStyle({ fontSize: 15 })}
+      >
+        <option value="">Not set</option>
+        {names.map((n) => <option key={n} value={n}>{n}</option>)}
+        <option value={OTHER_HOLDER}>Other person or entity</option>
+      </select>
+      {isOther && (
+        <input
+          aria-label={`${label}: other person or entity`}
+          value={current}
+          placeholder="e.g. Smith Family Land LLC"
+          onChange={(e) => onChange(e.target.value)}
+          style={ui.inputStyle()}
+        />
+      )}
+    </div>
+  );
+}
+
 function Provider({ ui, title, kind, children }) {
   const { T } = ui;
   return (
@@ -170,10 +211,13 @@ export function Setup({ ui, team, update }) {
       <div style={cardStyle()}>
         <div style={cardLblStyle()}>Who holds which piece</div>
         <div style={wrap}>
-          <Field ui={ui} label="Land"><input value={setup.holder_land || ""} onChange={(e) => set({ holder_land: e.target.value })} style={inputStyle()} /></Field>
-          <Field ui={ui} label="Operating business"><input value={setup.holder_operating || ""} onChange={(e) => set({ holder_operating: e.target.value })} style={inputStyle()} /></Field>
-          <Field ui={ui} label="Equipment"><input value={setup.holder_equipment || ""} onChange={(e) => set({ holder_equipment: e.target.value })} style={inputStyle()} /></Field>
+          <Field ui={ui} label="Land"><HolderSelect ui={ui} label="Who holds the land" people={team.people} value={setup.holder_land} onChange={(v) => set({ holder_land: v })} /></Field>
+          <Field ui={ui} label="Operating business"><HolderSelect ui={ui} label="Who holds the operating business" people={team.people} value={setup.holder_operating} onChange={(v) => set({ holder_operating: v })} /></Field>
+          <Field ui={ui} label="Equipment"><HolderSelect ui={ui} label="Who holds the equipment" people={team.people} value={setup.holder_equipment} onChange={(v) => set({ holder_equipment: v })} /></Field>
         </div>
+        {!team.people.some((p) => p.name.trim()) && (
+          <div style={{ marginTop: 10, fontSize: 13, color: T.fgM }}>Add people in the roster to pick them here. You can always choose Other person or entity.</div>
+        )}
         <div style={{ marginTop: 16, fontSize: 14, color: T.navy, fontWeight: 600 }}>Is land held in a separate entity?</div>
         <div style={{ ...wrap, marginTop: 8 }}>
           {[["yes", "Yes"], ["no", "No"]].map(([k, l]) => <Choice key={k} ui={ui} on={setup.landEntity === k} onClick={() => set({ landEntity: k })}>{l}</Choice>)}
